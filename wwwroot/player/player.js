@@ -82,9 +82,13 @@ function showSlide(index) {
   slideTimer = window.setTimeout(nextSlide, (slide.seconds || 6) * 1000);
 }
 
+function localInfoNow() {
+  return localSnapshot ? localSnapshot.clockOffset + performance.now() : Date.now();
+}
+
 function currentFeed(kind) {
-  const feed = localSnapshot?.[kind];
-  return feed && Date.parse(feed.expiresAt) > Date.now() ? feed : null;
+  const feed = localSnapshot?.data[kind];
+  return feed && Date.parse(feed.expiresAt) > localInfoNow() ? feed : null;
 }
 
 function updateLocalInfo(kind) {
@@ -92,9 +96,21 @@ function updateLocalInfo(kind) {
   if (currentFeed(kind) || localInfoRequest
     || (localInfoRequestedAt !== undefined && performance.now() - localInfoRequestedAt < 15_000)) return;
 
-  localInfoRequestedAt = performance.now();
+  const requestedAt = performance.now();
+  localInfoRequestedAt = requestedAt;
   const request = fetch('/api/player/local-info', { signal: AbortSignal.timeout(8000) })
-    .then(response => response.ok ? response.json() : null)
+    .then(async response => {
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (data == null) return null;
+
+      // Anchor controller time to the start of the request so network time cannot extend freshness.
+      const controllerDate = Date.parse(response.headers.get('Date'));
+      const clockOffset = Number.isFinite(controllerDate)
+        ? controllerDate - requestedAt
+        : Date.now() - performance.now();
+      return { data, clockOffset };
+    })
     .catch(() => null);
   localInfoRequest = request;
   request.then(snapshot => {
@@ -110,14 +126,14 @@ function renderLocalInfo(kind) {
   const feed = currentFeed(kind);
   localInfo.dataset.kind = kind;
   localKicker.textContent = weather ? 'Local weather' : 'Traffic nearby';
-  localHeading.textContent = localSnapshot?.placeName || 'Local information';
+  localHeading.textContent = localSnapshot?.data.placeName || 'Local information';
   localValues.replaceChildren();
   forecastDays.replaceChildren();
   localForecast.hidden = true;
   localSource.textContent = '';
 
   if (!feed) {
-    localSummary.textContent = localSnapshot && !localSnapshot.placeName
+    localSummary.textContent = localSnapshot && !localSnapshot.data.placeName
       ? 'Set this device’s country and postal code in the controller.'
       : localSnapshot === undefined ? 'Getting local information…' : `${weather ? 'Weather' : 'Traffic'} information is unavailable.`;
     return;

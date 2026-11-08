@@ -95,7 +95,8 @@ app.MapGet("/player/player.js", () => PlayerResource("player.js", "text/javascri
 app.MapGet("/api/player/loop", () => cache.LocalPlaylist() is { } loop
     ? Results.Ok(loop)
     : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
-app.MapGet("/api/player/local-info", (ControllerSync sync, CancellationToken cancellationToken) => sync.LocalInfo(cancellationToken));
+app.MapGet("/api/player/local-info", (ControllerSync sync, HttpResponse response, CancellationToken cancellationToken)
+    => sync.LocalInfo(response, cancellationToken));
 app.MapGet("/api/player/media/{id:guid}/{name}", (Guid id, string name) => cache.FindMedia(id, name) is { } asset
     ? Results.File(asset.Path, asset.ContentType, enableRangeProcessing: true)
     : Results.NotFound());
