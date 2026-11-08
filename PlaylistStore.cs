@@ -71,25 +71,27 @@ internal sealed partial class PlaylistStore
         }
     }
 
-    public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides)
+    public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null)
     {
         lock (gate)
         {
             var active = Projects.Active;
-            var content = active is null ? View(state.Published.Content, "/api/player") : CompatibilityView(active);
+            var dutch = country == "NL";
+            var content = active is null ? View(state.Published.Content, "/api/player") : CompatibilityView(active, dutch);
             var items = active?.Items ?? LegacyPlayback(content);
             if (!localSlides)
             {
                 items = items.Where(item => !IsLocalSlide(item.Kind)).ToArray();
                 if (items.Length == 0)
                 {
-                    items = [new PlaybackItem("announcement", content.DisplayName,
-                        "Weather and traffic are available on an updated player.", LocalSlideSeconds)];
+                    var notice = dutch ? "Werk de speler bij om het weer en verkeer te tonen."
+                        : "Weather and traffic are available on an updated player.";
+                    items = [new PlaybackItem("announcement", content.DisplayName, notice, LocalSlideSeconds)];
                 }
             }
 
             return new { state.Published.Version, Content = content, Items = items, RotationDegrees = rotationDegrees,
-                LocationRevision = locationRevision };
+                LocationRevision = locationRevision, Country = country };
         }
     }
 

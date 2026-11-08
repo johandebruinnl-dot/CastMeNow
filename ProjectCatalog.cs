@@ -165,7 +165,7 @@ internal sealed partial class PlaylistStore
         return content.VideoUrl is null ? items : [.. items, new PlaybackItem("video", Url: content.VideoUrl, Name: content.VideoName)];
     }
 
-    private static LoopView CompatibilityView(ProjectPublication active)
+    private static LoopView CompatibilityView(ProjectPublication active, bool dutch)
     {
         var announcementIndex = Array.FindIndex(active.Items, item => item.Kind == "announcement");
         var imageIndex = Array.FindIndex(active.Items, item => item.Kind == "image");
@@ -175,7 +175,8 @@ internal sealed partial class PlaylistStore
         return new LoopView(active.Name, announcement?.Title ?? active.Name, announcement?.Message ?? "",
             announcement?.Seconds ?? image?.Seconds ?? DefaultSeconds,
             imageIndex >= 0 && (announcementIndex < 0 || imageIndex < announcementIndex),
-            image?.Url ?? announcement?.BackgroundUrl ?? "/sample.svg", image?.Name ?? "Project image", video?.Url, video?.Name);
+            image?.Url ?? announcement?.BackgroundUrl ?? "/sample.svg",
+            image?.Name ?? (dutch ? "Projectafbeelding" : "Project image"), video?.Url, video?.Name);
     }
 
     private static ProjectItem ValidateItem(MediaProject project, ProjectItem? item, HashSet<string> itemIds)

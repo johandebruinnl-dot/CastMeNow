@@ -14,7 +14,7 @@ internal sealed class NdwVildLookup(string directory)
     private static readonly string[] RequiredFields = ["LOC_NR", "LOC_TYPE", "ROADNUMBER", "HSTART_POS", "HSTART_NEG", "HEND_POS", "HEND_NEG", "HECTO_CHAR", "HECTO_DIR"];
     private readonly Lazy<Dictionary<string, Dictionary<int, ReferencePoint>>> tables = new(() => LoadTables(directory));
 
-    public (string? Road, double? KilometerMarker, string? LocationDetail) Resolve(XElement location)
+    public (string? Road, double? KilometerMarker, string? LocationDetail) Resolve(XElement location, bool dutch = false)
     {
         string? road = null;
         double? marker = null;
@@ -22,7 +22,7 @@ internal sealed class NdwVildLookup(string directory)
         foreach (var reference in location.Descendants().Where(item => item.Name == Location + "alertCPoint"
             || item.Name == Location + "alertCLinear"))
         {
-            var candidate = ResolveReference(reference);
+            var candidate = ResolveReference(reference, dutch);
             if (candidate.Road is null || (road is not null && candidate.Road != road)) return default;
             marker = road is null || marker == candidate.KilometerMarker ? candidate.KilometerMarker : null;
             detail = road is null || detail == candidate.LocationDetail ? candidate.LocationDetail : null;
@@ -31,7 +31,7 @@ internal sealed class NdwVildLookup(string directory)
         return (road, marker, detail);
     }
 
-    private (string? Road, double? KilometerMarker, string? LocationDetail) ResolveReference(XElement reference)
+    private (string? Road, double? KilometerMarker, string? LocationDetail) ResolveReference(XElement reference, bool dutch)
     {
         if ((string?)reference.Element(Location + "alertCLocationCountryCode") != "8") return default;
         var tableId = $"{(string?)reference.Element(Location + "alertCLocationTableNumber")}.{(string?)reference.Element(Location + "alertCLocationTableVersion")}";
@@ -47,6 +47,7 @@ internal sealed class NdwVildLookup(string directory)
         if (FindPoint(primary, table) is not { } point) return default;
 
         var offset = ReadOffset(primary);
+        var near = dutch ? "bij" : "near";
         var nearbyName = !hasOffset || offset is >= 0 and <= MaxNamedAnchorOffsetMeters ? point.Name : null;
         if (type.EndsWith("Linear", StringComparison.Ordinal))
         {
@@ -55,7 +56,8 @@ internal sealed class NdwVildLookup(string directory)
             var otherOffset = ReadOffset(secondary);
             var otherName = !hasOffset || otherOffset is >= 0 and <= MaxNamedAnchorOffsetMeters ? other.Name : null;
             if (nearbyName is null || otherName is null) return (point.Road, null, null);
-            var stretch = nearbyName == otherName ? $"near {nearbyName}" : $"between {otherName} and {nearbyName}";
+            var stretch = nearbyName == otherName ? $"{near} {nearbyName}"
+                : dutch ? $"tussen {otherName} en {nearbyName}" : $"between {otherName} and {nearbyName}";
             return (point.Road, null, stretch);
         }
 
@@ -71,7 +73,7 @@ internal sealed class NdwVildLookup(string directory)
             _ => null
         };
         return (point.Road, anchor is >= 0 ? anchor.Value / 10.0 : null,
-            nearbyName is null ? null : $"near {nearbyName}");
+            nearbyName is null ? null : $"{near} {nearbyName}");
     }
 
     private static int? ReadOffset(XElement? value) =>

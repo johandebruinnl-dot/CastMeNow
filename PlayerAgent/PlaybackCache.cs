@@ -90,7 +90,8 @@ internal sealed class PlaybackCache
             if (!itemsChanged || PlaylistAssets(playlist).All(asset => asset.Url is not null && previous.Assets.ContainsKey(asset.Url)))
             {
                 if (itemsChanged || playlist.RotationDegrees != previous.Source.RotationDegrees.GetValueOrDefault()
-                    || playlist.LocationRevision.GetValueOrDefault() != previous.Source.LocationRevision.GetValueOrDefault())
+                    || playlist.LocationRevision.GetValueOrDefault() != previous.Source.LocationRevision.GetValueOrDefault()
+                    || !string.Equals(playlist.Country, previous.Source.Country, StringComparison.Ordinal))
                 {
                     await Commit(previous with { Source = playlist }, cancellationToken);
                 }
@@ -256,7 +257,7 @@ internal sealed class PlaybackCache
 }
 
 internal sealed record Playlist(int Version, LoopContent? Content, PlaylistItem[]? Items, int? RotationDegrees = null,
-    int? LocationRevision = null);
+    int? LocationRevision = null, string? Country = null);
 internal sealed record LoopContent(string DisplayName, string Title, string Message, int DurationSeconds,
     bool PhotoFirst, string? ImageUrl, string ImageName, string? VideoUrl, string? VideoName);
 internal sealed record PlaylistItem(string Kind, string? Title, string? Message, int? Seconds, string? Url, string? Name, string? BackgroundUrl);
