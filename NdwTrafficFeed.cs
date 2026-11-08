@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
 
-internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = null, NdwVildLookup? vild = null)
+internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = null, NdwVildLookup? vild = null, bool dutch = false)
 {
     private const string Endpoint = "https://opendata.ndw.nu/actueel_beeld.xml.gz";
     private const int MaxCompressedBytes = 2 * 1024 * 1024;
@@ -117,7 +117,7 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
                     .Select(value => value.Value.Trim()).Where(value => value.Length is > 0 and <= 40)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 var explicitRoad = explicitRoads.FirstOrDefault();
-                var referenced = vild?.Resolve(location) ?? default;
+                var referenced = vild?.Resolve(location, dutch) ?? default;
                 var road = explicitRoad ?? referenced.Road;
                 var consistentRoad = explicitRoads.Length <= 1 && (explicitRoad is null || referenced.Road is null
                     || string.Equals(explicitRoad, referenced.Road, StringComparison.OrdinalIgnoreCase));
@@ -139,15 +139,16 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         return situationNumber > 0 && !locationRecognized ? null : new Snapshot(publishedAt, now, records);
     }
 
-    private static string? LocationDetail(string? namedAnchor, string[] carriageways)
+    private string? LocationDetail(string? namedAnchor, string[] carriageways)
     {
         var carriageway = carriageways is [var value] ? value switch
         {
-            "exitSlipRoad" => "exit ramp",
-            "entrySlipRoad" => "entry ramp",
-            "slipRoads" => "ramps",
-            "connectingCarriageway" => "connector",
-            "leftHandParallelCarriageway" or "parallelCarriageway" or "rightHandParallelCarriageway" => "parallel carriageway",
+            "exitSlipRoad" => dutch ? "afrit" : "exit ramp",
+            "entrySlipRoad" => dutch ? "oprit" : "entry ramp",
+            "slipRoads" => dutch ? "op- en afritten" : "ramps",
+            "connectingCarriageway" => dutch ? "verbindingsweg" : "connector",
+            "leftHandParallelCarriageway" or "parallelCarriageway" or "rightHandParallelCarriageway" =>
+                dutch ? "parallelrijbaan" : "parallel carriageway",
             _ => null
         } : null;
         return carriageway is null || namedAnchor is null ? carriageway ?? namedAnchor : $"{carriageway} {namedAnchor}";
@@ -186,21 +187,22 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         return null;
     }
 
-    private static (string Description, string Name, int Severity)? Classify(XElement record)
+    private (string Description, string Name, int Severity)? Classify(XElement record)
     {
         var closure = (string?)record.Element(Situation + "roadOrCarriagewayOrLaneManagementType");
         return closure switch
         {
-            "roadClosed" => ("Road closure", "roadClosed", 0),
-            "carriagewayClosures" => ("Carriageway closure", "roadClosed", 0),
-            "laneClosures" => ("Lane closure", "laneClosed", 3),
+            "roadClosed" => (dutch ? "Weg afgesloten" : "Road closure", "roadClosed", 0),
+            "carriagewayClosures" => (dutch ? "Rijbaan afgesloten" : "Carriageway closure", "roadClosed", 0),
+            "laneClosures" => (dutch ? "Rijstrookafsluiting" : "Lane closure", "laneClosed", 3),
             _ => TypeName(record) switch
             {
-                "Accident" => ("Reported accident", "accident", 1),
-                "VehicleObstruction" => ("Vehicle obstructing traffic", "obstruction", 2),
-                "GeneralObstruction" or "AnimalPresenceObstruction" => ("Reported road obstruction", "obstruction", 2),
-                "AbnormalTraffic" => ("Reported congestion", "jam", 3),
-                "ConstructionWorks" or "MaintenanceWorks" => ("Roadworks", "roadWorks", 4),
+                "Accident" => (dutch ? "Gemeld ongeval" : "Reported accident", "accident", 1),
+                "VehicleObstruction" => (dutch ? "Hinder door een voertuig" : "Vehicle obstructing traffic", "obstruction", 2),
+                "GeneralObstruction" or "AnimalPresenceObstruction" =>
+                    (dutch ? "Gemeld obstakel op de weg" : "Reported road obstruction", "obstruction", 2),
+                "AbnormalTraffic" => (dutch ? "Gemelde file" : "Reported congestion", "jam", 3),
+                "ConstructionWorks" or "MaintenanceWorks" => (dutch ? "Wegwerkzaamheden" : "Roadworks", "roadWorks", 4),
                 _ => null
             }
         };
@@ -269,8 +271,9 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
             ((point.Longitude - longitude) * kmPerLongitude, (point.Latitude - latitude) * 110.574);
     }
 
-    private static string FormatDistance(double distance) =>
-        distance < 1 ? "less than 1 km away" : FormattableString.Invariant($"{distance:F0} km away");
+    private string FormatDistance(double distance) => dutch
+        ? distance < 1 ? "op minder dan 1 km afstand" : FormattableString.Invariant($"op {distance:F0} km afstand")
+        : distance < 1 ? "less than 1 km away" : FormattableString.Invariant($"{distance:F0} km away");
 
     private static string? TypeName(XElement value) => ((string?)value.Attribute(Xsi + "type"))?.Split(':')[^1];
 

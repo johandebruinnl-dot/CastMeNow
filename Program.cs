@@ -105,7 +105,8 @@ app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => Agent
 app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides) =>
 {
     var device = devices.Find(deviceId);
-    return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true);
+    return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
+        device?.Country);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
 {

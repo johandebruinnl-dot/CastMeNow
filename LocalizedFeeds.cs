@@ -42,7 +42,7 @@ internal sealed class LocalizedFeeds
         weatherHttp = httpClient ?? WeatherHttp;
         trafficHttp = httpClient ?? TrafficHttp;
         if (bool.TryParse(configuration["LocalizedFeeds:Ndw:Enabled"], out var ndwEnabled) && ndwEnabled)
-            ndwTraffic = new NdwTrafficFeed(trafficHttp, vild: new NdwVildLookup(Path.Combine(dataDirectory, "Vild")));
+            ndwTraffic = new NdwTrafficFeed(trafficHttp, vild: new NdwVildLookup(Path.Combine(dataDirectory, "Vild")), dutch: true);
     }
 
     public async Task<LocalizedFeedSnapshot> GetAsync(string? country, string? postalCode,
@@ -218,10 +218,10 @@ internal sealed class LocalizedFeeds
         if (country == "NL" && ndwTraffic is not null)
             return ndwTraffic.GetAsync(location.Latitude, location.Longitude, cancellationToken);
         return trafficKey is not null
-            ? GetTomTomTrafficAsync(location, cancellationToken) : Task.FromResult<LocalTraffic?>(null);
+            ? GetTomTomTrafficAsync(location, country == "NL", cancellationToken) : Task.FromResult<LocalTraffic?>(null);
     }
 
-    private async Task<LocalTraffic?> GetTomTomTrafficAsync(PostalLocation location, CancellationToken cancellationToken)
+    private async Task<LocalTraffic?> GetTomTomTrafficAsync(PostalLocation location, bool dutch, CancellationToken cancellationToken)
     {
         const double latitudeOffset = 0.108;
         var longitudeOffset = latitudeOffset / Math.Cos(location.Latitude * Math.PI / 180);
@@ -233,6 +233,7 @@ internal sealed class LocalizedFeeds
             using var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
             request.Headers.Add("TomTom-Api-Key", trafficKey);
             request.Headers.Add("TomTom-Api-Version", "2");
+            if (dutch) request.Headers.Add("Accept-Language", "nl-NL");
             request.Headers.Add("Attributes", "incidents(properties(iconCategory,events(description),delayInSeconds,roadNumbers,from,to))");
             using var response = await trafficHttp.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) return null;
