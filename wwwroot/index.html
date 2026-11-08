@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cast Me Now · Controller</title>
+    <link rel="stylesheet" href="/controller.css">
+    <script src="/controller.js" defer></script>
+</head>
+<body>
+    <header class="masthead">
+        <div class="masthead-content">
+            <a class="wordmark" href="#projects" aria-label="Cast Me Now projects">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6m-3-3.5V20m-2-12 4.5 2.5-4.5 2.5z"/></svg>
+                </span>
+                Cast Me Now
+            </a>
+            <nav class="top-nav" aria-label="Controller sections">
+                <a href="#projects">Projects</a>
+                <a href="#registered-players">Players &amp; downloads</a>
+            </nav>
+            <a class="button masthead-button" href="/player/" target="_blank" rel="noopener">Open TV player <span aria-hidden="true">↗</span></a>
+        </div>
+    </header>
+
+    <main id="projects">
+        <section class="page-heading" aria-labelledby="controller-heading">
+            <div class="heading-copy">
+                <div class="heading-meta">
+                    <span class="eyebrow">Display studio</span>
+                    <span class="controller-version" aria-label="Controller version 1.1.7">v1.1.7</span>
+                </div>
+                <h1 id="controller-heading">Screen controller</h1>
+                <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
+            </div>
+            <div class="delivery" aria-label="Published loop">
+                <span class="delivery-label">ON THE DISPLAYS</span>
+                <div class="delivery-copy">
+                    <strong id="published-display">Published loop</strong>
+                    <span id="published-status">Loading…</span>
+                </div>
+                <span id="player-status" class="status-badge">Checking players</span>
+            </div>
+        </section>
+
+        <div class="studio">
+            <aside class="panel project-sidebar" aria-labelledby="projects-heading">
+                <div class="section-heading">
+                    <h2 id="projects-heading">Projects</h2>
+                    <button class="button secondary compact" id="new-project" type="button">+ New</button>
+                </div>
+                <p class="hint project-sidebar-hint">Save and reopen loops for any cycle.</p>
+                <ul id="project-list" class="project-list" aria-label="Saved projects"></ul>
+                <p id="project-list-empty" class="hint">Loading projects…</p>
+            </aside>
+
+            <section class="panel empty-project" id="empty-project" aria-label="Project workspace">
+                <h2>Open a project</h2>
+                <p id="empty-project-message">Choose a saved project or create one for your next loop.</p>
+            </section>
+
+            <section class="panel project-workspace" id="project-workspace" aria-label="Project workspace" hidden>
+                <header class="project-header">
+                    <div class="project-name-group">
+                        <label for="project-name">Project name</label>
+                        <input id="project-name" type="text" maxlength="100" autocomplete="off">
+                        <span class="hint" id="project-state"></span>
+                    </div>
+                    <div class="project-actions">
+                        <button class="button secondary" id="save-project" type="button">Save project</button>
+                        <button class="button primary" id="publish-project" type="button">Publish to all devices</button>
+                    </div>
+                </header>
+                <div class="action-feedback" aria-live="polite" id="project-feedback"></div>
+                <p class="error" id="project-error" role="alert"></p>
+
+                <div class="editor-grid">
+                    <section class="sequence" aria-labelledby="sequence-heading">
+                        <div class="section-heading">
+                            <h2 id="sequence-heading">Loop order</h2>
+                            <span class="counter" id="slide-count"></span>
+                        </div>
+                        <p class="hint">Items play from top to bottom, then repeat.</p>
+                        <div class="sequence-actions">
+                            <button class="button tint compact" id="add-media" type="button">+ Add media</button>
+                            <button class="button secondary compact" id="add-announcement" type="button">+ Add announcement</button>
+                            <button class="button secondary compact" id="add-local-slides" type="button">+ Add Traffic &amp; Weather</button>
+                        </div>
+                        <ol class="sequence-list" id="sequence-list"></ol>
+                        <div class="empty-sequence" id="sequence-empty" hidden>
+                            <strong>Your loop is empty</strong>
+                            <p>Start with an announcement, photo, or MP4.</p>
+                        </div>
+                        <div class="item-actions" id="item-actions" hidden>
+                            <button class="button quiet compact" id="move-up" type="button">↑ Move up</button>
+                            <button class="button quiet compact" id="move-down" type="button">↓ Move down</button>
+                            <button class="button quiet compact remove" id="remove-item" type="button">Remove</button>
+                        </div>
+                    </section>
+
+                    <section class="inspector" aria-labelledby="preview-heading">
+                        <div class="section-heading">
+                            <h2 id="preview-heading">Slide preview</h2>
+                            <button class="button quiet compact" id="fullscreen-preview" type="button" hidden>Full screen ↗</button>
+                        </div>
+                        <p id="preview-caption" class="hint">Select an item to see how it will look on the TV.</p>
+                        <div class="preview-frame">
+                            <div class="screen preview-screen" id="preview-screen"></div>
+                            <div class="preview-frame-label" aria-hidden="true"><span>TV PREVIEW</span><span>16 : 9</span></div>
+                        </div>
+
+                        <div id="item-settings" hidden>
+                            <h3>Slide settings</h3>
+                            <div id="announcement-fields">
+                                <label for="item-title">Announcement title</label>
+                                <input id="item-title" type="text" maxlength="100" autocomplete="off">
+                                <label for="item-message">Announcement message</label>
+                                <textarea id="item-message" rows="3" maxlength="500"></textarea>
+                            </div>
+                            <div id="duration-field">
+                                <label for="item-duration">Seconds on screen</label>
+                                <input id="item-duration" type="number" min="2" max="60" step="1">
+                            </div>
+                            <div class="inspector-media" id="background-fields">
+                                <span class="field-heading">Background image</span>
+                                <span id="background-name" class="hint"></span>
+                                <div class="inline-actions">
+                                    <button class="button secondary compact" id="choose-background" type="button">Choose background</button>
+                                    <button class="button quiet compact" id="clear-background" type="button">Use default</button>
+                                </div>
+                            </div>
+                            <div class="inspector-media" id="replace-fields">
+                                <span class="field-heading">Media file</span>
+                                <span id="item-media-name" class="hint"></span>
+                                <button class="button secondary compact" id="replace-media" type="button">Replace media</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel device-panel" id="registered-players" aria-labelledby="devices-heading">
+            <h2 id="devices-heading">Registered players</h2>
+            <div class="agent-setup">
+                <div>
+                    <h3>Download a player agent</h3>
+                    <p class="hint">On the display PC, open the Windows MSI to install, or extract a portable bundle and follow its included guide.</p>
+                </div>
+                <div class="agent-downloads" aria-label="Player agent packages">
+                    <a href="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
+                    <a href="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
+                    <a href="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
+                </div>
+            </div>
+            <p id="device-empty" class="hint">Installed players appear here when they connect to this controller.</p>
+            <div id="device-details" hidden>
+                <label for="device-select">Player</label>
+                <select id="device-select"></select>
+
+                <div class="device-workspace">
+                    <form id="device-editor" aria-label="Player settings">
+                        <fieldset id="device-fields">
+                            <label for="device-name">Friendly name</label>
+                            <input id="device-name" type="text" maxlength="80">
+
+                            <div class="location-fields">
+                                <div>
+                                    <label for="device-country">Country code</label>
+                                    <input id="device-country" type="text" maxlength="2" pattern="[A-Za-z]{2}" placeholder="NL" title="Enter a two-letter country code" autocomplete="off">
+                                </div>
+                                <div>
+                                    <label for="device-postal-code">Postal code</label>
+                                    <input id="device-postal-code" type="text" maxlength="24" autocomplete="off">
+                                </div>
+                            </div>
+
+                            <label for="device-rotation">Screen rotation</label>
+                            <select id="device-rotation">
+                                <option value="0">Landscape</option>
+                                <option value="90">90° clockwise</option>
+                            </select>
+
+                            <label for="device-notes">Notes <span class="hint">(optional)</span></label>
+                            <textarea id="device-notes" rows="3" maxlength="500"></textarea>
+                            <button class="button secondary" type="submit">Save player settings</button>
+                        </fieldset>
+                        <p id="device-feedback" class="feedback" role="status"></p>
+                        <p id="device-error" class="error" role="alert"></p>
+                    </form>
+
+                    <dl class="device-health" aria-label="Player check-in details">
+                        <dt>Status</dt><dd><span class="status-badge" id="device-online"></span></dd>
+                        <dt>Last seen</dt><dd id="device-last-seen"></dd>
+                        <dt>Playback</dt><dd id="device-version"></dd>
+                        <dt>Machine name</dt><dd id="device-machine-name"></dd>
+                        <dt>Operating system</dt><dd id="device-os"></dd>
+                        <dt>Agent version</dt><dd id="device-agent-version"></dd>
+                        <dt>Player IP</dt><dd id="device-ip"></dd>
+                        <dt>TV / display model</dt><dd id="device-display-model"></dd>
+                        <dt>Active resolution</dt><dd id="device-active-resolution"></dd>
+                        <dt>Browser screen</dt><dd id="device-screen"></dd>
+                        <dt>Browser viewport</dt><dd id="device-viewport"></dd>
+                        <dt>Device pixel ratio</dt><dd id="device-pixel-ratio"></dd>
+                    </dl>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="project-dialog" aria-labelledby="new-project-heading">
+        <form id="new-project-form" class="dialog-body">
+            <h2 id="new-project-heading">New project</h2>
+            <p class="hint">Give this cycle a name so you can find it later.</p>
+            <label for="new-project-name">Project name</label>
+            <input id="new-project-name" type="text" required maxlength="100" autocomplete="off">
+            <p class="error" id="new-project-error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-project" type="button">Cancel</button>
+                <button class="button primary" type="submit">Create project</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="media-dialog" id="media-dialog" aria-labelledby="media-dialog-heading">
+        <form id="media-form" class="dialog-body">
+            <h2 id="media-dialog-heading">Add media</h2>
+            <p id="media-dialog-hint" class="hint">Choose a file, check the preview, then select where it goes in the loop.</p>
+            <div class="media-layout">
+                <div class="media-picker">
+                    <label for="media-file">Choose a file</label>
+                    <input id="media-file" type="file">
+                    <p id="media-file-hint" class="hint"></p>
+                    <div id="media-library-field" hidden>
+                        <label for="media-library">Or reuse project media</label>
+                        <select id="media-library"></select>
+                    </div>
+                    <div id="media-position-field">
+                        <label for="media-position">Insert position</label>
+                        <select id="media-position"></select>
+                    </div>
+                </div>
+                <div class="media-review">
+                    <h3>Media preview</h3>
+                    <div class="screen media-screen" id="media-preview"></div>
+                    <p id="media-caption" class="hint"></p>
+                </div>
+            </div>
+            <p class="error" id="media-error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-media" type="button">Cancel</button>
+                <button class="button primary" id="insert-media" type="submit" disabled>Insert in loop</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>
+

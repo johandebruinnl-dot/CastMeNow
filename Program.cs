@@ -1,0 +1,302 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
+
+const long maxMultipartRequestBytes = 110L * 1024 * 1024;
+const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
+const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
+const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
+
+var builder = WebApplication.CreateBuilder(args);
+if (string.IsNullOrEmpty(builder.Configuration["urls"]))
+{
+    builder.WebHost.UseUrls("http://127.0.0.1:5080");
+}
+
+var dataDirectory = builder.Configuration["CASTMENOW_DATA_DIR"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = Video.MaxBytes;
+    options.ValueLengthLimit = 8 * 1024 * 1024;
+});
+var store = new PlaylistStore(dataDirectory);
+var devices = new DeviceRegistry(dataDirectory);
+var feedConfiguration = new ConfigurationBuilder()
+    .SetBasePath(Path.GetFullPath(dataDirectory))
+    .AddJsonFile("feed-settings.json", optional: true)
+    .AddConfiguration(builder.Configuration)
+    .Build();
+var feeds = new LocalizedFeeds(feedConfiguration, dataDirectory);
+var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var isRead = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+    var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath or linuxAgentDownloadPath);
+    var isPlayerPath = path.StartsWithSegments("/player")
+        || path.StartsWithSegments("/api/player")
+        || string.Equals(path.Value, "/sample.svg", StringComparison.OrdinalIgnoreCase);
+
+    if (!isPlayerPath && !isAgentDownload && !IsLocalOperator(context))
+    {
+        if (isRead && path.Value == "/")
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Redirect("/player/setup/");
+            return;
+        }
+
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsync("Open the controller on the Windows host at http://127.0.0.1:5080. The TV uses /player/.");
+        return;
+    }
+
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    if (path.StartsWithSegments("/api"))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+    }
+
+    await next(context);
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapGet("/api/controller", () => GetControllerView(store.GetControllerState()));
+app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
+    () => AgentDownload("update-windows-x64.msi", "application/octet-stream",
+        downloadName: "CastMeNow.PlayerAgent-win-x64.msi", fallbackFileName: "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"));
+app.MapMethods(windowsAgentDownloadPath, ["GET", "HEAD"],
+    () => AgentDownload("CastMeNow.PlayerAgent-win-x64.zip", "application/zip"));
+app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"],
+    () => AgentDownload("CastMeNow.PlayerAgent-linux-x64.tar.gz", "application/gzip"));
+app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
+app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
+app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));
+app.MapMethods("/api/controller/video/{id}", ["GET", "HEAD"], (string id) => VideoFile(store.GetVideoPath(id, published: false)));
+app.MapPut("/api/controller/devices/{id}", (string id, DeviceEdit edit) => Handle(() => devices.Update(id, edit) is { } device
+    ? Results.Ok(device)
+    : Results.NotFound(new { error = "Player not registered." })));
+
+var projects = app.MapGroup("/api/controller/projects");
+projects.MapGet("", () => store.GetProjects());
+projects.MapPost("", (ProjectCreate edit) => Handle(() => Results.Ok(store.CreateProject(edit))));
+projects.MapGet("/{id}", (string id) => ProjectResult(store.GetProject(id)));
+projects.MapPut("/{id}", (string id, ProjectEdit edit) => Handle(() => ProjectResult(store.SaveProject(id, edit))));
+projects.MapPost("/{id}/publish", (string id, HttpRequest request) =>
+{
+    // JSON and a custom editor header both require a browser CORS preflight off-origin.
+    if (!request.HasJsonContentType() && !HasEditorHeader(request))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    return Handle(() => ProjectResult(store.PublishProject(id)));
+});
+projects.MapPost("/{id}/media", (string id, HttpRequest request) => UploadProjectMedia(id, request));
+projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
+    (string id, string assetId) => ProjectMedia(store.GetProjectMedia(id, assetId)));
+
+app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
+app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
+app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides) =>
+{
+    var device = devices.Find(deviceId);
+    return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true);
+});
+app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
+{
+    var device = devices.Find(deviceId);
+    var (weather, traffic) = store.GetPublishedLocalSlides();
+    if (string.IsNullOrEmpty(device?.Country) || string.IsNullOrEmpty(device.PostalCode) || (!weather && !traffic))
+    {
+        return new LocalizedFeedSnapshot(null, null, null);
+    }
+
+    return await feeds.GetAsync(device.Country, device.PostalCode, cancellationToken, includeWeather: weather, includeTraffic: traffic);
+});
+app.MapGet("/api/player/image/{id}", (string id) => Image(store.GetPublishedImage(id)));
+app.MapMethods("/api/player/video/{id}", ["GET", "HEAD"], (string id) => VideoFile(store.GetVideoPath(id, published: true)));
+app.MapMethods("/api/player/media/{id}", ["GET", "HEAD"], (string id) => ProjectMedia(store.GetPublishedProjectMedia(id)));
+app.MapPost("/api/player/register", (HttpContext context, DeviceRegistration registration) => Handle(() =>
+{
+    devices.Register(registration, PeerAddress(context)?.ToString());
+    return Results.NoContent();
+}));
+app.MapPost("/api/player/check-in", (HttpContext context, PlayerCheckIn checkIn) => Handle(() =>
+{
+    store.CheckIn(checkIn.Version, browserOnly: checkIn.DeviceId is null);
+    return checkIn.DeviceId is null || devices.CheckIn(checkIn, PeerAddress(context)?.ToString())
+        ? Results.NoContent()
+        : Results.NotFound(new { error = "Player not registered." });
+}));
+
+app.Run();
+
+async Task<IResult> Save(HttpRequest request, bool publish)
+{
+    try
+    {
+        LoopEdit? edit;
+        IFormFile? video = null;
+        if (request.HasJsonContentType())
+        {
+            edit = await request.ReadFromJsonAsync<LoopEdit>(request.HttpContext.RequestAborted);
+        }
+        else if (IsMultipart(request))
+        {
+            if (!HasEditorHeader(request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+            var form = await ReadEditorForm(request);
+            video = form.Files.GetFile("video");
+            if (form.Files.Count != 1 || video is null || form["edit"].Count != 1)
+            {
+                return Results.BadRequest(new { error = "Send playlist edits and one MP4 file." });
+            }
+
+            edit = JsonSerializer.Deserialize<LoopEdit>(form["edit"].ToString(), JsonStateFile.Options);
+        }
+        else
+        {
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        }
+
+        if (edit is null) return Results.BadRequest(new { error = "Playlist edits are required." });
+        var state = await store.Save(edit, video, publish, request.HttpContext.RequestAborted);
+        return Results.Ok(GetControllerView(state));
+    }
+    catch (BadHttpRequestException exception)
+    {
+        return Results.Json(new { error = "The upload could not be read." }, statusCode: exception.StatusCode);
+    }
+    catch (InvalidDataException)
+    {
+        return Results.BadRequest(new { error = "The upload is invalid or exceeds 100 MiB." });
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest(new { error = "Playlist edits must be valid JSON." });
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}
+
+async Task<IResult> UploadProjectMedia(string id, HttpRequest request)
+{
+    if (!HasEditorHeader(request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!IsMultipart(request)) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+    try
+    {
+        var form = await ReadEditorForm(request);
+        var file = form.Files.GetFile("file");
+        if (form.Files.Count != 1 || file is null)
+        {
+            return Results.BadRequest(new { error = "Choose one image or MP4 file to upload." });
+        }
+
+        return ProjectResult(await store.UploadProjectAsset(id, file, request.HttpContext.RequestAborted));
+    }
+    catch (BadHttpRequestException exception)
+    {
+        return Results.Json(new { error = "The upload could not be read." }, statusCode: exception.StatusCode);
+    }
+    catch (InvalidDataException)
+    {
+        return Results.BadRequest(new { error = "The upload is invalid or exceeds 100 MiB." });
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}
+
+static bool HasEditorHeader(HttpRequest request) => request.Headers["X-CastMeNow-Editor"] == "1";
+
+static bool IsMultipart(HttpRequest request) =>
+    request.HasFormContentType && request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) == true;
+
+static Task<IFormCollection> ReadEditorForm(HttpRequest request)
+{
+    if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodySize)
+    {
+        bodySize.MaxRequestBodySize = maxMultipartRequestBytes;
+    }
+
+    return request.ReadFormAsync(request.HttpContext.RequestAborted);
+}
+
+static IResult ProjectResult(object? result) => result is null
+    ? Results.NotFound(new { error = "Project not found." })
+    : Results.Ok(result);
+
+static IResult ProjectMedia(ProjectMediaFile? media) => media is null
+    ? Results.NotFound()
+    : Results.File(media.Path, media.ContentType, enableRangeProcessing: media.ContentType == "video/mp4");
+
+object GetControllerView(ControllerState state)
+{
+    var registered = devices.Snapshot();
+    var latestRegistered = registered.Where(device => device.Version.HasValue).MaxBy(device => device.LastSeenAt);
+    var latestPlayer = latestRegistered is not null && (state.Player is null || latestRegistered.LastSeenAt > state.Player.LastSeenAt)
+        ? new PlayerStatus(latestRegistered.Version!.Value, latestRegistered.LastSeenAt)
+        : state.Player;
+    return new { state.Draft, state.Published, Player = latestPlayer, Devices = registered };
+}
+
+static IResult Handle(Func<IResult> action)
+{
+    try
+    {
+        return action();
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
+    }
+}
+
+static IResult Image(Photo? photo) => photo is null
+    ? Results.NotFound()
+    : Results.Bytes(photo.Bytes, photo.ContentType);
+
+static IResult VideoFile(string? path) => path is null
+    ? Results.NotFound()
+    : Results.File(path, "video/mp4", enableRangeProcessing: true);
+
+static IResult AgentDownload(string fileName, string contentType, string? downloadName = null, string? fallbackFileName = null)
+{
+    var path = AgentArtifactPath(fileName);
+    if (fallbackFileName is not null && !File.Exists(path)) path = AgentArtifactPath(fallbackFileName);
+    return File.Exists(path)
+        ? Results.File(path, contentType, fileDownloadName: downloadName ?? fileName, enableRangeProcessing: true)
+        : Results.NotFound(new { error = "This player package is not included in this controller build." });
+}
+
+static string AgentArtifactPath(string fileName) => Path.Combine(AppContext.BaseDirectory, "PlayerAgent", "dist", fileName);
+
+static IResult AgentUpdate(string fileName)
+{
+    var path = AgentArtifactPath(fileName);
+    return File.Exists(path) ? Results.File(path, "application/json") : Results.NotFound();
+}
+
+static bool IsLocalOperator(HttpContext context)
+{
+    var address = PeerAddress(context);
+    var host = context.Request.Host.Host;
+    var isLocalHost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        || (IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip));
+    return address is not null && IPAddress.IsLoopback(address) && isLocalHost;
+}
+
+static IPAddress? PeerAddress(HttpContext context)
+{
+    var address = context.Connection.RemoteIpAddress;
+    return address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4() : address;
+}

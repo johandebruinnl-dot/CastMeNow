@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Player setup · Cast Me Now</title>
+    <style>
+        body { margin: 0; background: #f4f6fb; color: #17223b; font: 1rem/1.5 system-ui, sans-serif; }
+        main { max-width: 36rem; margin: 2.5rem auto; padding: 0 1.25rem; }
+        h1 { margin: 0 0 0.75rem; line-height: 1.15; }
+        .brand { margin: 0 0 0.75rem; font-weight: 650; }
+        li { margin: 0.35rem 0; }
+        a { color: #2649ae; }
+        label { display: block; margin: 1.5rem 0 0.3rem; font-weight: 650; }
+        input { box-sizing: border-box; width: 100%; padding: 0.5rem; color: inherit; background: white; border: 1px solid #aeb9cc; border-radius: 0.3rem; font: inherit; }
+    </style>
+</head>
+<body>
+    <main>
+        <p class="brand">Cast Me Now</p>
+        <h1>Player setup</h1>
+        <p>Open the Windows MSI to install the player. For the Windows ZIP or Linux archive, extract the download and follow the included README.</p>
+        <ul>
+            <li><a href="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a></li>
+            <li><a href="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a></li>
+            <li><a href="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a></li>
+        </ul>
+        <label for="controller-address">Controller address</label>
+        <input id="controller-address" type="text" readonly placeholder="Use the address in your browser">
+        <p><a href="/player/">Open browser player</a></p>
+    </main>
+    <script>
+        document.querySelector('#controller-address').value = window.location.origin;
+    </script>
+</body>
+</html>

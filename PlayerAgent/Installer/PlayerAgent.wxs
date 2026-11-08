@@ -1,0 +1,73 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="$(ProductName)" Manufacturer="Cast Me Now" Version="$(PlayerVersion)"
+           UpgradeCode="$(UpgradeCode)" InstallerVersion="500" Scope="perUser">
+    <MajorUpgrade Schedule="afterInstallExecute"
+                  DowngradeErrorMessage="A newer Cast Me Now Player Agent is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="$(CabCompression)" />
+
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <Property Id="CONTROLLERURL" Secure="yes" />
+    <Property Id="AUTOSTART" Value="1" Secure="yes" />
+    <Property Id="STARTPLAYER" Value="1" Secure="yes" />
+    <Property Id="SAVEDCONTROLLERURL">
+      <RegistrySearch Id="FindControllerUrl" Root="HKCU" Key="$(PlayerRegistryKey)"
+                      Name="ControllerUrl" Type="raw" Bitness="always64" />
+    </Property>
+    <SetProperty Id="CONTROLLERURL" Value="[SAVEDCONTROLLERURL]" Before="InstallValidate"
+                 Sequence="execute" Condition="NOT CONTROLLERURL AND SAVEDCONTROLLERURL" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalPrograms" Name="Programs">
+        <Directory Id="CastMeNowPrograms" Name="$(ProgramDirectory)">
+          <Directory Id="INSTALLFOLDER" Name="Player Agent">
+            <Component Id="PlayerFiles" Guid="$(PlayerFilesGuid)">
+              <File Id="PlayerExecutable" Source="$(AgentPath)" />
+              <File Id="LifecycleExecutable" Source="$(LifecyclePath)" />
+              <RegistryValue Root="HKCU" Key="$(PlayerRegistryKey)" Name="Installed"
+                             Type="integer" Value="1" KeyPath="yes" />
+              <RegistryValue Root="HKCU" Key="$(PlayerRegistryKey)" Name="DefaultControllerUrl"
+                             Type="string" Value="$(DefaultControllerUrl)" />
+              <RemoveFolder Id="RemovePlayerFolder" On="uninstall" />
+              <RemoveFolder Id="RemoveCastMeNowFolder" Directory="CastMeNowPrograms" On="uninstall" />
+              <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalPrograms" On="uninstall" />
+            </Component>
+            <Component Id="ControllerConfiguration" Guid="$(ControllerGuid)" Permanent="yes">
+              <RegistryValue Root="HKCU" Key="$(PlayerRegistryKey)" Name="ControllerUrl"
+                             Type="string" Value="[CONTROLLERURL]" KeyPath="yes" />
+            </Component>
+            <Component Id="LaunchAtSignIn" Guid="$(StartupGuid)" Condition='AUTOSTART = "1"'>
+              <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run"
+                             Name="$(RunName)" Type="string"
+                             Value='&quot;[#LifecycleExecutable]&quot; start' KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Player" Title="Cast Me Now Player Agent">
+      <ComponentRef Id="PlayerFiles" />
+      <ComponentRef Id="ControllerConfiguration" />
+      <ComponentRef Id="LaunchAtSignIn" />
+    </Feature>
+
+    <Binary Id="Lifecycle" SourceFile="$(LifecyclePath)" />
+    <CustomAction Id="ValidateController" BinaryRef="Lifecycle"
+                  ExeCommand='validate "[CONTROLLERURL]"' Execute="immediate" Return="check" />
+    <CustomAction Id="RestorePlayer" BinaryRef="Lifecycle" ExeCommand='restore "[ProductCode]"'
+                  Execute="rollback" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="StopPlayer" BinaryRef="Lifecycle" ExeCommand='stop "[ProductCode]"'
+                  Execute="deferred" Impersonate="yes" Return="check" />
+    <CustomAction Id="ClearResume" BinaryRef="Lifecycle" ExeCommand='clear "[ProductCode]"'
+                  Execute="commit" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="LaunchPlayer" FileRef="LifecycleExecutable" ExeCommand="start"
+                  Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="ValidateController" Before="InstallInitialize" Condition='CONTROLLERURL AND NOT (REMOVE ~= "ALL")' />
+      <Custom Action="RestorePlayer" After="InstallInitialize" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="StopPlayer" After="RestorePlayer" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="ClearResume" Before="InstallFinalize" Condition="NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="LaunchPlayer" After="InstallFinalize" Condition='STARTPLAYER = "1" AND NOT (REMOVE ~= "ALL")' />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

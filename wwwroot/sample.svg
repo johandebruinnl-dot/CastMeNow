@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <title>Sample landscape at sunrise</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#133659"/>
+      <stop offset="1" stop-color="#d17b73"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#4e7589"/>
+      <stop offset="1" stop-color="#123249"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+  <circle cx="1060" cy="335" r="126" fill="#ffd2a1"/>
+  <path fill="#617389" d="M0 487 285 236 585 460 805 309 1060 468 1217 379 1600 542v358H0z"/>
+  <path fill="#324c65" d="m0 546 271-161 190 105 188-77 305 181 313-139 333 151v294H0z"/>
+  <path fill="url(#water)" d="M0 620q380-45 801 3t799-3v280H0z"/>
+  <path fill="#f4b293" opacity=".55" d="M987 650h147l55 10H943zm-104 47h335l-43 9H854zm66 50h228l-25 7H928z"/>
+  <path fill="#15354b" d="M0 658q190-42 425 32T719 900H0z"/>
+  <path fill="#0d2639" d="M1600 713q-237-12-393 86l-106 101h499zM0 784q154-20 278 41l103 75H0z"/>
+  <g fill="none" stroke="#a2c7cf" opacity=".55" stroke-linecap="round" stroke-width="4">
+    <path d="M552 694h128m-37 55h178m-71 67h158m295-101h129m-204 77h64"/>
+  </g>
+</svg>

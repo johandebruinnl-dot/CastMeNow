@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cast Me Now Player</title>
+  <link rel="stylesheet" href="/player/player.css">
+  <script src="/player/player.js" defer></script>
+</head>
+<body>
+  <main class="stage" aria-label="Cast Me Now playlist">
+    <p class="waiting" id="waiting" role="status">Connecting to Cast Me Now…</p>
+    <section class="announcement" id="announcement" hidden>
+      <img class="announcement-background" id="announcement-background" alt="" hidden>
+      <div class="announcement-content">
+        <p class="eyebrow">Announcement</p>
+        <h1 id="title"></h1>
+        <p id="message"></p>
+      </div>
+    </section>
+    <section class="local-info" id="local-info" hidden>
+      <div class="local-content">
+        <p class="local-kicker" id="local-kicker"></p>
+        <h1 id="local-heading"></h1>
+        <p class="local-summary" id="local-summary"></p>
+        <ul class="local-values" id="local-values"></ul>
+        <section class="local-forecast" id="local-forecast" aria-labelledby="forecast-heading" hidden>
+          <h2 id="forecast-heading">Five-day forecast</h2>
+          <ol class="forecast-days" id="forecast-days"></ol>
+        </section>
+        <p class="local-source" id="local-source"></p>
+      </div>
+    </section>
+    <img class="photo" id="photo" alt="" hidden>
+    <video class="video" id="video" preload="none" muted playsinline hidden></video>
+  </main>
+  <button class="fullscreen" id="fullscreen" type="button" hidden>Go full screen</button>
+</body>
+</html>

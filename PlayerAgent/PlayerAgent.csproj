@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>CastMeNow.PlayerAgent</AssemblyName>
+    <Version>1.2.1</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;Installer/**</DefaultItemExcludes>
+    <UpdatePublicKeyFile Condition="'$(UpdatePublicKeyFile)' == ''">$(MSBuildProjectDirectory)/Installer/update-public-key.pem</UpdatePublicKeyFile>
+    <DefineConstants Condition="'$(EnablePortableUpdates)' == 'true'">$(DefineConstants);CASTMENOW_PORTABLE_UPDATES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../wwwroot/player/index.html" LogicalName="Player/index.html" />
+    <EmbeddedResource Include="../wwwroot/player/player.css" LogicalName="Player/player.css" />
+    <EmbeddedResource Include="../wwwroot/player/player.js" LogicalName="Player/player.js" />
+    <EmbeddedResource Include="$(UpdatePublicKeyFile)" Condition="Exists('$(UpdatePublicKeyFile)')" LogicalName="Updates/public-key.pem" />
+  </ItemGroup>
+</Project>

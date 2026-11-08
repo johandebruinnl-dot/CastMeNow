@@ -1,0 +1,346 @@
+const stage = document.querySelector('.stage');
+const waiting = document.querySelector('#waiting');
+const announcement = document.querySelector('#announcement');
+const background = document.querySelector('#announcement-background');
+const title = document.querySelector('#title');
+const message = document.querySelector('#message');
+const photo = document.querySelector('#photo');
+const fullscreen = document.querySelector('#fullscreen');
+const localInfo = document.querySelector('#local-info');
+const localKicker = document.querySelector('#local-kicker');
+const localHeading = document.querySelector('#local-heading');
+const localSummary = document.querySelector('#local-summary');
+const localValues = document.querySelector('#local-values');
+const localForecast = document.querySelector('#local-forecast');
+const forecastDays = document.querySelector('#forecast-days');
+const localSource = document.querySelector('#local-source');
+let video = document.querySelector('#video');
+
+const forecastDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const roadKilometer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false });
+const sunIcon = 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z';
+const cloudIcon = 'M6 15h12a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 9 7a4 4 0 0 0-3 8Z';
+const forecastIcons = {
+  Clear: sunIcon,
+  'Mostly clear': sunIcon,
+  'Partly cloudy': 'M8 2v2M2 8h2M3.5 3.5 5 5m6 0 1.5-1.5M5 11a4.3 4.3 0 0 1 7-5 M7.5 19h11a3.5 3.5 0 1 0 .3-7A4.7 4.7 0 0 0 10 11a4.3 4.3 0 0 0-2.5 8Z',
+  Cloudy: cloudIcon,
+  Rain: `${cloudIcon} M8 18l-1 3m6-3-1 3m6-3-1 3`,
+  Sleet: `${cloudIcon} M8 18l-1 3m6-3v3m5-3-1 3`,
+  Snow: `${cloudIcon} M8 18v3m-1.5-1.5h3M16 18v3m-1.5-1.5h3`,
+  Thunderstorms: `${cloudIcon} M13 16l-3 3h3l-2 3`,
+  Fog: `${cloudIcon} M4 18h16m-13 3h10`,
+};
+
+let activeVersion;
+let activeItems;
+let locationRevision;
+let localSnapshot;
+let localInfoRequest;
+let localInfoRequestedAt;
+let images = new Map();
+let slides = [];
+let slideIndex = 0;
+let slideSequence = 0;
+let slideTimer;
+let controlsTimer;
+
+function nextSlide() {
+  showSlide((slideIndex + 1) % slides.length);
+}
+
+function showSlide(index) {
+  clearTimeout(slideTimer);
+  const sequence = ++slideSequence;
+  slideIndex = index;
+  const slide = slides[index];
+  announcement.hidden = slide.kind !== 'announcement';
+  photo.hidden = slide.kind !== 'image';
+  localInfo.hidden = slide.kind !== 'weather' && slide.kind !== 'traffic';
+  video.hidden = true;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+
+  if (slide.kind === 'video') {
+    playVideo(slide.url, sequence);
+    return;
+  }
+
+  if (!localInfo.hidden) {
+    updateLocalInfo(slide.kind);
+  } else if (slide.kind === 'announcement') {
+    title.textContent = slide.title;
+    message.textContent = slide.message;
+    background.hidden = !slide.backgroundUrl;
+    if (slide.backgroundUrl) background.src = images.get(slide.backgroundUrl);
+    else background.removeAttribute('src');
+  } else {
+    photo.src = images.get(slide.url);
+    photo.alt = slide.name || '';
+  }
+  slideTimer = window.setTimeout(nextSlide, (slide.seconds || 6) * 1000);
+}
+
+function currentFeed(kind) {
+  const feed = localSnapshot?.[kind];
+  return feed && Date.parse(feed.expiresAt) > Date.now() ? feed : null;
+}
+
+function updateLocalInfo(kind) {
+  renderLocalInfo(kind);
+  if (currentFeed(kind) || localInfoRequest
+    || (localInfoRequestedAt !== undefined && performance.now() - localInfoRequestedAt < 15_000)) return;
+
+  localInfoRequestedAt = performance.now();
+  const request = fetch('/api/player/local-info', { signal: AbortSignal.timeout(8000) })
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
+  localInfoRequest = request;
+  request.then(snapshot => {
+    if (localInfoRequest !== request) return;
+    localInfoRequest = undefined;
+    localSnapshot = snapshot ?? localSnapshot ?? null;
+    if (!localInfo.hidden) renderLocalInfo(localInfo.dataset.kind);
+  });
+}
+
+function renderLocalInfo(kind) {
+  const weather = kind === 'weather';
+  const feed = currentFeed(kind);
+  localInfo.dataset.kind = kind;
+  localKicker.textContent = weather ? 'Local weather' : 'Traffic nearby';
+  localHeading.textContent = localSnapshot?.placeName || 'Local information';
+  localValues.replaceChildren();
+  forecastDays.replaceChildren();
+  localForecast.hidden = true;
+  localSource.textContent = '';
+
+  if (!feed) {
+    localSummary.textContent = localSnapshot && !localSnapshot.placeName
+      ? 'Set this device’s country and postal code in the controller.'
+      : localSnapshot === undefined ? 'Getting local information…' : `${weather ? 'Weather' : 'Traffic'} information is unavailable.`;
+    return;
+  }
+
+  if (weather) {
+    const temperature = Number.isFinite(feed.temperatureC) ? `${feed.temperatureC} °C` : '';
+    localSummary.textContent = [temperature, feed.condition].filter(Boolean).join(' · ') || 'Weather observations';
+    if (Number.isFinite(feed.precipitationMm)) addLocalValue(`Precipitation ${feed.precipitationMm} mm`);
+    if (Number.isFinite(feed.windKph)) addLocalValue(`Wind ${feed.windKph} km/h`);
+    renderForecast(feed.forecast);
+  } else {
+    const incidents = Array.isArray(feed.incidents) ? feed.incidents : [];
+    localSummary.textContent = incidents.length === 0 ? 'No reported traffic incidents.'
+      : `${incidents.length} reported traffic ${incidents.length === 1 ? 'incident' : 'incidents'}`;
+    for (const incident of incidents.slice(0, 3)) {
+      const delay = Number.isFinite(incident.delayMinutes) && incident.delayMinutes > 0 ? `${incident.delayMinutes} min delay` : '';
+      const road = incident.road && (/^[AN]\d+$/i.test(incident.road) ? `the ${incident.road}` : incident.road);
+      const kilometer = road && Number.isFinite(incident.kilometerMarker)
+        ? `near km ${roadKilometer.format(incident.kilometerMarker)}` : '';
+      const description = [incident.description, kilometer, road && `on ${road}`].filter(Boolean).join(' ');
+      addLocalValue([description, delay].filter(Boolean).join(' · '));
+    }
+  }
+
+  const updated = Date.parse(feed.validAt || feed.fetchedAt);
+  const time = Number.isFinite(updated) ? new Date(updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  localSource.textContent = [feed.source, time].filter(Boolean).join(' · ');
+}
+
+function renderForecast(forecast) {
+  if (!Array.isArray(forecast)) return;
+
+  for (const day of forecast.slice(0, 5)) {
+    if (!day || !Number.isFinite(day.lowC) || !Number.isFinite(day.highC)) continue;
+    // A forecast date belongs to the site's calendar, regardless of the player's time zone.
+    const date = Date.parse(`${day.date}T00:00:00Z`);
+    if (!Number.isFinite(date)) continue;
+
+    const card = document.createElement('li');
+    const dateLabel = document.createElement('time');
+    dateLabel.dateTime = day.date;
+    dateLabel.textContent = forecastDate.format(date);
+
+    const conditions = document.createElement('div');
+    conditions.className = 'forecast-conditions';
+    const label = document.createElement('span');
+    label.textContent = day.condition || 'Condition unavailable';
+    if (Object.hasOwn(forecastIcons, day.condition)) conditions.append(forecastIcon(forecastIcons[day.condition]));
+    conditions.append(label);
+
+    const range = document.createElement('span');
+    range.className = 'forecast-range';
+    const low = Math.round(day.lowC);
+    const high = Math.round(day.highC);
+    range.textContent = `${low}° / ${high}°`;
+    range.setAttribute('aria-label', `Low ${low} °C, high ${high} °C`);
+    card.append(dateLabel, conditions, range);
+    forecastDays.append(card);
+  }
+
+  localForecast.hidden = forecastDays.childElementCount === 0;
+}
+
+function forecastIcon(pathData) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', pathData);
+  svg.append(path);
+  return svg;
+}
+
+function addLocalValue(text) {
+  if (!text) return;
+  const entry = document.createElement('li');
+  entry.textContent = text;
+  localValues.append(entry);
+}
+
+function playVideo(url, sequence) {
+  // A fresh element isolates asynchronous events from the previous video, including consecutive clips.
+  const clip = video.cloneNode(false);
+  video.replaceWith(clip);
+  video = clip;
+  clip.hidden = false;
+  const advance = () => { if (sequence === slideSequence) nextSlide(); };
+  const retryOrAdvance = () => {
+    if (sequence !== slideSequence) return;
+    clearTimeout(slideTimer);
+    slideTimer = window.setTimeout(advance, slides.length === 1 ? 2000 : 0);
+  };
+  const waitForPlayback = () => {
+    if (sequence !== slideSequence) return;
+    clearTimeout(slideTimer);
+    slideTimer = window.setTimeout(advance, 15_000);
+  };
+
+  clip.addEventListener('ended', advance);
+  clip.addEventListener('error', retryOrAdvance);
+  clip.addEventListener('waiting', waitForPlayback);
+  clip.addEventListener('playing', () => {
+    if (sequence === slideSequence) clearTimeout(slideTimer);
+  });
+  clip.src = url;
+  waitForPlayback();
+  clip.play().catch(retryOrAdvance);
+}
+
+function playlistSlides(loop) {
+  if (Array.isArray(loop.items)) return loop.items;
+
+  const content = loop.content;
+  const textSlide = { kind: 'announcement', title: content.title, message: content.message, seconds: content.durationSeconds };
+  const imageSlide = { kind: 'image', url: content.imageUrl, name: content.imageName, seconds: content.durationSeconds };
+  const legacySlides = content.photoFirst ? [imageSlide, textSlide] : [textSlide, imageSlide];
+  if (content.videoUrl) legacySlides.push({ kind: 'video', url: content.videoUrl });
+  return legacySlides;
+}
+
+async function prepareImages(nextSlides) {
+  const urls = new Set(nextSlides.flatMap(slide => slide.kind === 'image' ? [slide.url] : slide.backgroundUrl ? [slide.backgroundUrl] : []));
+  const prepared = new Map();
+  try {
+    for (const url of urls) {
+      const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('A playlist image could not be downloaded.');
+      const objectUrl = URL.createObjectURL(await response.blob());
+      prepared.set(url, objectUrl);
+      const image = new Image();
+      image.src = objectUrl;
+      await image.decode();
+    }
+  } catch (error) {
+    for (const objectUrl of prepared.values()) URL.revokeObjectURL(objectUrl);
+    throw error;
+  }
+  return prepared;
+}
+
+async function activateLoop(loop) {
+  const nextSlides = playlistSlides(loop);
+  if (nextSlides.length === 0) throw new Error('The published loop is empty.');
+  const preparedImages = await prepareImages(nextSlides);
+  for (const objectUrl of images.values()) URL.revokeObjectURL(objectUrl);
+  images = preparedImages;
+  slides = nextSlides;
+  activeVersion = loop.version;
+  document.title = `${loop.content?.displayName || 'Player'} · Cast Me Now`;
+  waiting.hidden = true;
+  showSlide(0);
+}
+
+async function checkForUpdate() {
+  try {
+    const response = await fetch('/api/player/loop?localSlides=true', { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error('The controller is unavailable.');
+
+    const loop = await response.json();
+    stage.dataset.rotation = loop.rotationDegrees === 90 ? 90 : 0;
+    const revision = loop.locationRevision ?? 0;
+    if (revision !== locationRevision) {
+      locationRevision = revision;
+      localSnapshot = undefined;
+      localInfoRequest = undefined;
+      localInfoRequestedAt = undefined;
+    }
+    const items = JSON.stringify(loop.items ?? loop.content);
+    if (loop.version !== activeVersion || items !== activeItems) {
+      await activateLoop(loop);
+      activeItems = items;
+    }
+  } catch {
+    if (activeVersion === undefined) waiting.textContent = 'Waiting for the controller or a playable loop. Retrying…';
+  }
+
+  if (!localInfo.hidden) updateLocalInfo(localInfo.dataset.kind);
+
+  if (activeVersion !== undefined) {
+    try {
+      await fetch('/api/player/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version: activeVersion,
+          screenWidth: window.screen.width,
+          screenHeight: window.screen.height,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          devicePixelRatio: window.devicePixelRatio
+        }),
+        signal: AbortSignal.timeout(4000)
+      });
+    } catch {
+      // The active loop keeps playing while the network is unavailable.
+    }
+  }
+
+  window.setTimeout(checkForUpdate, 5000);
+}
+
+if (document.fullscreenEnabled) {
+  fullscreen.hidden = false;
+  document.addEventListener('pointermove', () => {
+    document.body.classList.add('show-controls');
+    clearTimeout(controlsTimer);
+    controlsTimer = window.setTimeout(() => document.body.classList.remove('show-controls'), 2500);
+  });
+
+  fullscreen.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      fullscreen.textContent = 'Use your browser’s full-screen command';
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Go full screen';
+  });
+}
+
+checkForUpdate();
