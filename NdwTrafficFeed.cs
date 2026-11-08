@@ -113,18 +113,44 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
                 locationRecognized = true;
                 if (ActiveUntil(record, now) is not { } activeUntil || Classify(record) is not { } category)
                     continue;
-                var road = location.Descendants(Location + "roadNumber")
-                    .Select(value => value.Value.Trim()).FirstOrDefault(value => value.Length is > 0 and <= 40);
+                var explicitRoads = location.Descendants(Location + "roadNumber")
+                    .Select(value => value.Value.Trim()).Where(value => value.Length is > 0 and <= 40)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                var explicitRoad = explicitRoads.FirstOrDefault();
                 var referenced = vild?.Resolve(location) ?? default;
-                var marker = road is null || string.Equals(road, referenced.Road, StringComparison.OrdinalIgnoreCase)
+                var road = explicitRoad ?? referenced.Road;
+                var consistentRoad = explicitRoads.Length <= 1 && (explicitRoad is null || referenced.Road is null
+                    || string.Equals(explicitRoad, referenced.Road, StringComparison.OrdinalIgnoreCase));
+                var carriageways = location.Descendants().Where(element => element.Name == Location + "supplementaryPositionalDescription"
+                    || element.Name == Location + "secondarySupplementaryDescription")
+                    .SelectMany(element => element.Elements(Location + "carriageway").Elements(Location + "carriageway"))
+                    .Select(element => element.Value).Distinct(StringComparer.Ordinal).ToArray();
+                // VILD's point hectometers describe the main route, not a parallel carriageway or a ramp.
+                var marker = consistentRoad && carriageways.All(value => value == "mainCarriageway")
                     ? referenced.KilometerMarker : null;
-                records.Add(new(situationNumber, category.Description, road ?? referenced.Road, marker,
+                var detail = road is not null && consistentRoad ? LocationDetail(referenced.LocationDetail, carriageways) : null;
+                var description = detail is null ? category.Description : $"{category.Description} ({detail})";
+                records.Add(new(situationNumber, description, road, marker,
                     category.Name, category.Severity, activeUntil, paths));
             }
         }
 
         // Avoid reporting an empty neighbourhood when the provider changes its location format.
         return situationNumber > 0 && !locationRecognized ? null : new Snapshot(publishedAt, now, records);
+    }
+
+    private static string? LocationDetail(string? namedAnchor, string[] carriageways)
+    {
+        var carriageway = carriageways is [var value] ? value switch
+        {
+            "exitSlipRoad" => "exit ramp",
+            "entrySlipRoad" => "entry ramp",
+            "slipRoads" => "ramps",
+            "connectingCarriageway" => "connector",
+            "leftHandParallelCarriageway" or "parallelCarriageway" or "rightHandParallelCarriageway" => "parallel carriageway",
+            _ => null
+        } : null;
+        return carriageway is null || namedAnchor is null ? carriageway ?? namedAnchor : $"{carriageway} {namedAnchor}";
     }
 
     private static DateTimeOffset? ActiveUntil(XElement record, DateTimeOffset now)
