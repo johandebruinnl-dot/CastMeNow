@@ -9,14 +9,19 @@ const fullscreen = document.querySelector('#fullscreen');
 const localInfo = document.querySelector('#local-info');
 const localKicker = document.querySelector('#local-kicker');
 const localHeading = document.querySelector('#local-heading');
+const localCurrent = document.querySelector('#local-current');
 const localSummary = document.querySelector('#local-summary');
 const localValues = document.querySelector('#local-values');
+const localHourly = document.querySelector('#local-hourly');
+const forecastHours = document.querySelector('#forecast-hours');
 const localForecast = document.querySelector('#local-forecast');
 const forecastDays = document.querySelector('#forecast-days');
 const localSource = document.querySelector('#local-source');
 let video = document.querySelector('#video');
 
 const forecastDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const forecastHour = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' });
+const hourlyForecastWindow = 6 * 60 * 60 * 1000;
 const roadKilometer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false });
 const sunIcon = 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z';
 const cloudIcon = 'M6 15h12a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 9 7a4 4 0 0 0-3 8Z';
@@ -127,7 +132,11 @@ function renderLocalInfo(kind) {
   localInfo.dataset.kind = kind;
   localKicker.textContent = weather ? 'Local weather' : 'Traffic nearby';
   localHeading.textContent = localSnapshot?.data.placeName || 'Local information';
+  localCurrent.replaceChildren();
+  localCurrent.hidden = true;
   localValues.replaceChildren();
+  forecastHours.replaceChildren();
+  localHourly.hidden = true;
   forecastDays.replaceChildren();
   localForecast.hidden = true;
   localSource.textContent = '';
@@ -140,10 +149,15 @@ function renderLocalInfo(kind) {
   }
 
   if (weather) {
-    const temperature = Number.isFinite(feed.temperatureC) ? `${feed.temperatureC} °C` : '';
-    localSummary.textContent = [temperature, feed.condition].filter(Boolean).join(' · ') || 'Weather observations';
+    if (Number.isFinite(feed.temperatureC)) {
+      localCurrent.append(`${Math.trunc(feed.temperatureC)} °C`);
+      if (Object.hasOwn(forecastIcons, feed.condition)) localCurrent.append(forecastIcon(forecastIcons[feed.condition]));
+      localCurrent.hidden = false;
+    }
+    localSummary.textContent = feed.condition || 'Weather observations';
     if (Number.isFinite(feed.precipitationMm)) addLocalValue(`Precipitation ${feed.precipitationMm} mm`);
     if (Number.isFinite(feed.windKph)) addLocalValue(`Wind ${feed.windKph} km/h`);
+    renderHourlyForecast(feed.hourlyForecast);
     renderForecast(feed.forecast);
   } else {
     const incidents = Array.isArray(feed.incidents) ? feed.incidents : [];
@@ -160,8 +174,34 @@ function renderLocalInfo(kind) {
   }
 
   const updated = Date.parse(feed.validAt || feed.fetchedAt);
-  const time = Number.isFinite(updated) ? new Date(updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const time = Number.isFinite(updated)
+    ? (weather ? forecastHour.format(updated) : new Date(updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+    : '';
   localSource.textContent = [feed.source, time].filter(Boolean).join(' · ');
+}
+
+function renderHourlyForecast(forecast) {
+  if (!Array.isArray(forecast)) return;
+  const now = localInfoNow();
+  const lastHour = now + hourlyForecastWindow;
+
+  for (const hour of forecast) {
+    const validAt = Date.parse(hour?.validAt);
+    if (!(validAt > now && validAt <= lastHour) || !Number.isFinite(hour.temperatureC)) continue;
+
+    const card = document.createElement('li');
+    const time = document.createElement('time');
+    time.dateTime = hour.validAt;
+    time.textContent = forecastHour.format(validAt);
+    const temperature = document.createElement('span');
+    temperature.className = 'forecast-range';
+    temperature.textContent = `${Math.trunc(hour.temperatureC)} °C`;
+    card.append(time, forecastConditions(hour.condition), temperature);
+    forecastHours.append(card);
+    if (forecastHours.childElementCount === 6) break;
+  }
+
+  localHourly.hidden = forecastHours.childElementCount === 0;
 }
 
 function renderForecast(forecast) {
@@ -178,24 +218,27 @@ function renderForecast(forecast) {
     dateLabel.dateTime = day.date;
     dateLabel.textContent = forecastDate.format(date);
 
-    const conditions = document.createElement('div');
-    conditions.className = 'forecast-conditions';
-    const label = document.createElement('span');
-    label.textContent = day.condition || 'Condition unavailable';
-    if (Object.hasOwn(forecastIcons, day.condition)) conditions.append(forecastIcon(forecastIcons[day.condition]));
-    conditions.append(label);
-
     const range = document.createElement('span');
     range.className = 'forecast-range';
     const low = Math.round(day.lowC);
     const high = Math.round(day.highC);
     range.textContent = `${low}° / ${high}°`;
     range.setAttribute('aria-label', `Low ${low} °C, high ${high} °C`);
-    card.append(dateLabel, conditions, range);
+    card.append(dateLabel, forecastConditions(day.condition), range);
     forecastDays.append(card);
   }
 
   localForecast.hidden = forecastDays.childElementCount === 0;
+}
+
+function forecastConditions(condition) {
+  const conditions = document.createElement('div');
+  conditions.className = 'forecast-conditions';
+  const label = document.createElement('span');
+  label.textContent = condition || 'Condition unavailable';
+  if (Object.hasOwn(forecastIcons, condition)) conditions.append(forecastIcon(forecastIcons[condition]));
+  conditions.append(label);
+  return conditions;
 }
 
 function forecastIcon(pathData) {
