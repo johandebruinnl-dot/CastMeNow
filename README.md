@@ -76,4 +76,5 @@ For Dutch road numbers, named exits or junctions, and approximate kilometer mark
 
 - [My TV activation](docs/my-tv-pairing.md)
 - [Controller DNS address](docs/controller-address.md)
+- [Windows controller service](docs/windows-controller-service.md)
 - [Windows screen saver](docs/windows-screen-saver.md)
