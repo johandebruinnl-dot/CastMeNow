@@ -113,10 +113,31 @@ body {
 
 .local-values li {
   margin: .35em 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+}
+
+.local-info[data-kind="traffic"] .local-values {
+  padding: 0;
+  font-size: calc(2 * var(--slide-unit));
+}
+
+.traffic-incident {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .4em;
+}
+
+.traffic-incident span { text-wrap: pretty; }
+
+.traffic-warning {
+  width: 1em;
+  height: 1em;
+  margin-top: .19em;
+  fill: none;
+  stroke: var(--feed-accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .local-info[data-kind="weather"] .local-values {
@@ -125,6 +146,7 @@ body {
   gap: calc(1.5 * var(--slide-unit));
   margin: calc(.75 * var(--slide-unit)) 0 0;
   padding: 0;
+  list-style: none;
   font-size: calc(1.65 * var(--slide-unit));
 }
 
