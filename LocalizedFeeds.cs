@@ -11,6 +11,7 @@ internal sealed class LocalizedFeeds
     private static readonly HttpClient TrafficHttp = CreateClient(allowRedirects: false);
     private static readonly TimeSpan WeatherRequestInterval = TimeSpan.FromHours(3);
     private static readonly TimeSpan WeatherDisplayLifetime = TimeSpan.FromHours(6);
+    private static readonly TimeSpan HourlyForecastWindow = TimeSpan.FromHours(6);
     private static readonly TimeSpan TrafficDisplayLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeZoneInfo ForecastTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
         OperatingSystem.IsWindows() ? "W. Europe Standard Time" : "Europe/Amsterdam");
@@ -161,12 +162,15 @@ internal sealed class LocalizedFeeds
             }
 
             now = DateTimeOffset.UtcNow;
-            if (cached.FetchedAt is not { } fetched || fetched + WeatherDisplayLifetime <= now) return null;
+            if (cached.FetchedAt is not { } fetched) return null;
+            var expiresAt = fetched + WeatherDisplayLifetime;
+            if (expiresAt <= now) return null;
             var point = cached.Points.LastOrDefault(value => value.ValidAt <= now) ?? cached.Points.FirstOrDefault();
             if (point?.ValidAt < now.AddHours(-1)) return null;
             return point is null ? null : new LocalWeather("Forecast adapted from MET Norway", fetched, point.ValidAt,
-                fetched + WeatherDisplayLifetime, point.TemperatureC, point.Condition, point.PrecipitationMm, point.WindKph,
-                cached.HasExtendedForecast ? ReadDailyForecast(cached.Points, now) : []);
+                expiresAt, point.TemperatureC, point.Condition, point.PrecipitationMm, point.WindKph,
+                cached.HasExtendedForecast ? ReadDailyForecast(cached.Points, now) : [],
+                ReadHourlyForecast(cached.Points, now, expiresAt));
         }
         finally
         {
@@ -195,6 +199,15 @@ internal sealed class LocalizedFeeds
             points.Add(new WeatherPoint(validAt, temperature, WeatherCondition(symbol), precipitation, wind));
         }
         return points.OrderBy(point => point.ValidAt).ToArray();
+    }
+
+    private static LocalWeatherHour[] ReadHourlyForecast(WeatherPoint[] points, DateTimeOffset now, DateTimeOffset expiresAt)
+    {
+        // A player can retain this response until expiry, so include the hours it will need by then.
+        var lastHour = expiresAt + HourlyForecastWindow;
+        return points.Where(point => point.ValidAt > now && point.ValidAt <= lastHour)
+            .Select(point => new LocalWeatherHour(point.ValidAt, point.TemperatureC, point.Condition))
+            .ToArray();
     }
 
     private static LocalWeatherDay[] ReadDailyForecast(WeatherPoint[] points, DateTimeOffset now)
@@ -391,7 +404,9 @@ internal sealed class LocalizedFeeds
 
 internal sealed record LocalizedFeedSnapshot(string? PlaceName, LocalWeather? Weather, LocalTraffic? Traffic);
 internal sealed record LocalWeather(string Source, DateTimeOffset FetchedAt, DateTimeOffset ValidAt, DateTimeOffset ExpiresAt,
-    double TemperatureC, string? Condition, double? PrecipitationMm, double? WindKph, LocalWeatherDay[] Forecast);
+    double TemperatureC, string? Condition, double? PrecipitationMm, double? WindKph, LocalWeatherDay[] Forecast,
+    LocalWeatherHour[] HourlyForecast);
+internal sealed record LocalWeatherHour(DateTimeOffset ValidAt, double TemperatureC, string? Condition);
 internal sealed record LocalWeatherDay(DateOnly Date, double LowC, double HighC, string? Condition);
 internal sealed record LocalTraffic(string Source, DateTimeOffset FetchedAt, DateTimeOffset ExpiresAt,
     LocalTrafficIncident[] Incidents);
