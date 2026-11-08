@@ -71,3 +71,9 @@ The weather slide shows the current temperature and a large condition icon, foll
 An amber warning triangle marks each reported traffic incident. The player measures feed freshness from the controller’s time and the elapsed time since its request. Both slides show the resolved location and indicate when data is unavailable. Traffic results are fetched for display separately from downloaded playlists.
 
 For Dutch road numbers, named exits or junctions, and approximate kilometer markers, place the DBF tables from the [NDW VILD downloads](https://opendata.ndw.nu/) in the data directory under `Vild`. Keep the table version in each filename, such as `VILD6.14.A.dbf`. The controller shows details when they can be resolved from a table that matches the incident reference.
+
+## Planned work
+
+- [My TV activation](docs/my-tv-pairing.md)
+- [Controller DNS address](docs/controller-address.md)
+- [Windows screen saver](docs/windows-screen-saver.md)
