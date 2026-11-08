@@ -1,0 +1,49 @@
+#!/bin/bash
+set -eu
+IFS= read -r controller < /etc/castmenow/controller
+agent=/opt/castmenow/CastMeNow.PlayerAgent
+browser=/opt/castmenow/chromium-kiosk
+state=${XDG_RUNTIME_DIR:-$HOME/.cache}/cast-me-now-live
+umask 077
+mkdir -p "$state"
+
+case ${1:-} in
+    --auto)
+        while [[ ! -f "$state/paused" ]]; do
+            if curl --noproxy '*' --fail --silent --connect-timeout 2 --max-time 4 \
+                --output /dev/null "$controller/api/player/loop?localSlides=true"; then
+                break
+            fi
+            sleep 8
+        done
+        [[ ! -f "$state/paused" ]] || exit 0
+        ;;
+    --stop)
+        touch "$state/paused"
+        if [[ -r "$state/player.pid" ]] && read -r pid < "$state/player.pid" \
+            && [[ "$pid" =~ ^[0-9]+$ && $(readlink "/proc/$pid/exe") == "$agent" ]]; then
+            kill -TERM "$pid"
+        fi
+        exit 0
+        ;;
+    --run)
+        printf '%s\n' "$$" > "$state/player.pid"
+        if cache=$(/usr/local/libexec/cast-me-now-identity); then
+            exec "$agent" --controller "$2" --browser "$browser" --data-dir "$cache"
+        fi
+        exec "$agent" --controller "$2" --browser "$browser"
+        ;;
+    '')
+        printf 'Cast Me Now player\n\nUse Alt+F4 to return to the desktop.\nChoose Cast Me Now Stop Player from the menu to stop syncing.\n\n'
+        printf 'Controller address [%s]: ' "$controller"
+        read -r address || exit 0
+        controller=${address:-$controller}
+        rm -f "$state/paused"
+        ;;
+    *)
+        printf 'Usage: cast-me-now-live [--auto|--stop]\n' >&2
+        exit 2
+        ;;
+esac
+
+exec flock --nonblock --conflict-exit-code 0 --close "$state/player.lock" "$0" --run "$controller"

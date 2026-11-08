@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Cast Me Now Player
+Comment=Wait for your controller and start fullscreen playback
+Exec=/usr/local/bin/cast-me-now-live --auto
+Terminal=false
+OnlyShowIn=XFCE;

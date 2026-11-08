@@ -1,0 +1,14 @@
+[Unit]
+Description=Mount Cast Me Now settings from the live USB
+After=live-config.service
+Before=display-manager.service
+ConditionPathIsMountPoint=/run/live/medium
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/cast-me-now-settings-mount
+TimeoutStartSec=10
+
+[Install]
+WantedBy=graphical.target

@@ -2,6 +2,8 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
+The controller source is version 1.1.8 and the player agent source is version 1.2.3.
+
 ## Run on Windows
 
 From the project folder, run this with the .NET 10 SDK. If the SDK is portable, use the full path to its `dotnet.exe`.
@@ -17,13 +19,13 @@ dotnet run --no-launch-profile
 
 ## Open the player on the mini PC
 
-Connect the mini PC and Windows host to the same trusted network. Stop the local-only run and start the controller with both loopback and the Windows host’s LAN address. Replace `192.168.2.3` with the Windows host’s current LAN address if it differs.
+Connect the mini PC and Windows host to the same trusted network. Stop the local-only run and start the controller with both loopback and the Windows host’s LAN address. Replace the example address `192.168.1.20` with the Windows host’s LAN address.
 
 ```powershell
-dotnet run --no-launch-profile -- --urls 'http://127.0.0.1:5080;http://192.168.2.3:5080'
+dotnet run --no-launch-profile -- --urls 'http://127.0.0.1:5080;http://192.168.1.20:5080'
 ```
 
-Open [Player Setup](http://192.168.2.3:5080/player/setup/) on the mini PC. Windows offers the [player MSI](PlayerAgent/Installer/README.md) and a portable ZIP. For the ZIP or Linux archive, follow the [player agent guide](PlayerAgent/README.md) with the controller address shown on the setup page. The player downloads the complete loop before switching and can load its saved loop after restarting offline.
+Open `/player/setup/` at the controller’s LAN address on the mini PC. Windows offers the [player MSI](PlayerAgent/Installer/README.md) and a portable ZIP. For the ZIP or Linux archive, follow the [player agent guide](PlayerAgent/README.md) with the controller address shown on the setup page. Agents installed on a regular desktop download the complete loop before switching and can load their saved loop after restarting offline.
 
 Once an agent checks in, select it under **Registered players** to set its friendly name, country, postal code, and notes. The controller shows check-in status, the reported display size, and the version the agent has loaded. All players in this pilot receive the same published loop.
 
@@ -33,11 +35,25 @@ The controller editor opens on the Windows host. The player endpoints serve the 
 
 Saved projects, published state, uploaded media, and device settings are stored under `App_Data`. The browser-only player needs the controller to be reachable when it opens. The installed agent stores its own downloaded media and device identity.
 
-The `releases` folder holds versioned controller builds. Each published build runs from its own folder and can use the shared controller data via the `CASTMENOW_DATA_DIR` setting.
+The repository contains the source and setup guides. Versioned controller builds and live USB images are generated separately under `releases/`. Each controller build runs from its own folder and can use the shared controller data via `CASTMENOW_DATA_DIR`.
+
+## Boot the GMKtec NucBox G5 from USB
+
+Use controller 1.1.8 with the Debian 13.7 Live x64 image and player agent 1.2.3. The image uses a configured controller LAN address and port. Start the controller at that address and connect the G5 to the trusted network by Ethernet. See the [live USB build guide](LiveUsb/README.md) to build an image for another controller address.
+
+1. In Rufus, select the USB stick and the live image. Check the selected drive before clicking **Start** because writing the image erases it. Choose **Write in DD Image mode** when prompted and wait for Rufus to finish. DD mode writes the settings partition along with the boot image.
+2. Insert the stick in the G5. Press **F7** at startup to open the one-time boot menu and select the USB’s **UEFI** entry. The five-second GRUB countdown starts Debian Live, and Cast Me Now opens full-screen when it reaches the controller.
+3. Select the new entry under **Registered players** on the Windows controller. Set the friendly name, country, and postal code once for that stick.
+
+The first boot from a freshly written stick creates a device ID in `cast.ini` on its writable settings partition. The controller keeps the player’s settings under that ID, so the same stick registers as the same player after reboot. The media cache lasts for the current live session. After a reboot the player needs to reach the controller and download the loop again.
+
+Publishing a project updates the loop on the running player automatically. To update the live USB’s player software, write a new live image. A full rewrite also resets the settings partition, so the next boot creates a new ID and needs the one-time player setup again.
 
 ## Local traffic and weather
 
-Choose **Add Traffic & Weather** in a project to put the two slides at the end. Set the country and postal code for each player under **Registered players**. Agents that support local slides refresh their location when those settings change.
+Choose **Add Traffic & Weather** in a project to put the two slides at the end. Set the country and postal code for each player under **Registered players**. Supported agents pick up player setting changes without republishing the loop.
+
+Players with **Country** set to **Netherlands (NL)** show Dutch player text, weather labels and formats, and NDW traffic descriptions. Other country settings use English. The optional TomTom feed requests Dutch for Netherlands players and may fall back to English for a report without a translation. Authored announcements and uploaded media display as supplied.
 
 The controller resolves postcodes locally using the [GeoNames postal code files](https://download.geonames.org/export/zip/). Place `BE.zip`, `FR.zip`, and `NL_full.csv.zip` in the controller data folder under `PostalCodes`.
 
@@ -50,6 +66,8 @@ Set these configuration values on the Windows controller host before starting th
 | `LocalizedFeeds__TomTom__Enabled` | Set to `true` after confirming [TomTom terms](https://docs.tomtom.com/legal/terms-and-conditions) for the intended display use. |
 | `LocalizedFeeds__TomTom__ApiKey` | API key for the enabled TomTom account. |
 
-Slides show the resolved location and mark unavailable feeds as unavailable. Forecasts carry MET Norway attribution. Traffic results are fetched for display and kept out of downloaded playlist files.
+The weather slide shows the current temperature and a large condition icon, followed by up to six hours of forecast and a five-day outlook when available. Current and hourly temperatures drop decimal digits. Forecasts carry MET Norway attribution.
 
-For Dutch road numbers and approximate kilometer markers, place the DBF tables from the [NDW VILD downloads](https://opendata.ndw.nu/) in the data directory under `Vild`. Keep the table version in each filename, such as `VILD6.14.A.dbf`. The controller only uses a table when its version matches the incident reference.
+An amber warning triangle marks each reported traffic incident. The player measures feed freshness from the controller’s time and the elapsed time since its request. Both slides show the resolved location and indicate when data is unavailable. Traffic results are fetched for display separately from downloaded playlists.
+
+For Dutch road numbers, named exits or junctions, and approximate kilometer markers, place the DBF tables from the [NDW VILD downloads](https://opendata.ndw.nu/) in the data directory under `Vild`. Keep the table version in each filename, such as `VILD6.14.A.dbf`. The controller shows details when they can be resolved from a table that matches the incident reference.

@@ -1,0 +1,38 @@
+#!/bin/bash
+set -eu
+umask 077
+volume=/var/lib/castmenow-live
+settings=$volume/settings
+ini=$settings/cast.ini
+mountpoint -q "$volume" || exit 1
+[[ -d "$settings" && ! -L "$settings" && -O "$settings" && ! -L "$ini" ]] || exit 1
+
+if [[ ! -e "$ini" ]]; then
+    temporary=$(mktemp "$settings/.cast.ini.XXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    IFS= read -r identifier < /proc/sys/kernel/random/uuid
+    printf '[player]\ndevice_id=%s\n' "$identifier" > "$temporary"
+    sync "$temporary"
+    if ! ln -- "$temporary" "$ini" 2>/dev/null; then
+        [[ -f "$ini" && ! -L "$ini" ]] || exit 1
+    fi
+    rm -- "$temporary"
+    sync -f "$settings"
+    trap - EXIT
+fi
+
+[[ -f "$ini" && ! -L "$ini" && $(stat -c %s -- "$ini") -le 128 ]] || exit 1
+mapfile -t lines < "$ini"
+[[ ${#lines[@]} == 2 && ${lines[0]} == '[player]' ]] || exit 1
+[[ ${lines[1]} =~ ^device_id=([[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12})$ ]] || exit 1
+identifier=${BASH_REMATCH[1]}
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+[[ "$data" == /* ]] || data=$HOME/.local/share
+cache=$data/CastMeNow/PlayerAgent
+mkdir -p "$cache"
+temporary=$(mktemp "$cache/.device-id.XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT
+printf '%s' "$identifier" > "$temporary"
+mv -fT -- "$temporary" "$cache/device-id"
+trap - EXIT
+printf '%s\n' "$cache"

@@ -13,7 +13,7 @@
     <section class="announcement" id="announcement" hidden>
       <img class="announcement-background" id="announcement-background" alt="" hidden>
       <div class="announcement-content">
-        <p class="eyebrow">Announcement</p>
+        <p class="eyebrow" id="announcement-label">Announcement</p>
         <h1 id="title"></h1>
         <p id="message"></p>
       </div>
@@ -22,11 +22,18 @@
       <div class="local-content">
         <p class="local-kicker" id="local-kicker"></p>
         <h1 id="local-heading"></h1>
-        <p class="local-summary" id="local-summary"></p>
+        <div class="local-reading">
+          <p class="local-current" id="local-current" hidden></p>
+          <p class="local-summary" id="local-summary"></p>
+        </div>
         <ul class="local-values" id="local-values"></ul>
+        <section class="local-forecast" id="local-hourly" aria-labelledby="hourly-heading" hidden>
+          <h2 id="hourly-heading">Next six hours</h2>
+          <ol class="forecast-list forecast-hours" id="forecast-hours"></ol>
+        </section>
         <section class="local-forecast" id="local-forecast" aria-labelledby="forecast-heading" hidden>
           <h2 id="forecast-heading">Five-day forecast</h2>
-          <ol class="forecast-days" id="forecast-days"></ol>
+          <ol class="forecast-list forecast-days" id="forecast-days"></ol>
         </section>
         <p class="local-source" id="local-source"></p>
       </div>

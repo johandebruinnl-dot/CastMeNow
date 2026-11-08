@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -18,14 +19,17 @@ internal sealed class ControllerSync(PlaybackCache cache, ILogger<ControllerSync
 
     public void Observe(DisplayCheckIn checkIn) => Volatile.Write(ref observation, new(checkIn, DateTimeOffset.UtcNow));
 
-    public async Task<IResult> LocalInfo(CancellationToken cancellationToken)
+    public async Task<IResult> LocalInfo(HttpResponse playerResponse, CancellationToken cancellationToken)
     {
         try
         {
             using var response = await client.GetAsync($"/api/player/local-info?deviceId={cache.DeviceId:D}", cancellationToken);
             if (response.IsSuccessStatusCode)
             {
-                return Results.Content(await response.Content.ReadAsStringAsync(cancellationToken), "application/json");
+                var snapshot = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (response.Headers.Date is { } date)
+                    playerResponse.Headers.Date = date.UtcDateTime.ToString("R", CultureInfo.InvariantCulture);
+                return Results.Content(snapshot, "application/json");
             }
         }
         catch (HttpRequestException) { }

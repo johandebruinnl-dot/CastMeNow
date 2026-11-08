@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Cast Me Now Stop Player
+Comment=Stop playback syncing for this live session
+Exec=/usr/local/bin/cast-me-now-live --stop
+Terminal=false
+Categories=AudioVideo;

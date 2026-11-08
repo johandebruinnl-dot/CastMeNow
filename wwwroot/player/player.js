@@ -1,6 +1,7 @@
 const stage = document.querySelector('.stage');
 const waiting = document.querySelector('#waiting');
 const announcement = document.querySelector('#announcement');
+const announcementLabel = document.querySelector('#announcement-label');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -9,15 +10,99 @@ const fullscreen = document.querySelector('#fullscreen');
 const localInfo = document.querySelector('#local-info');
 const localKicker = document.querySelector('#local-kicker');
 const localHeading = document.querySelector('#local-heading');
+const localCurrent = document.querySelector('#local-current');
 const localSummary = document.querySelector('#local-summary');
 const localValues = document.querySelector('#local-values');
+const localHourly = document.querySelector('#local-hourly');
+const hourlyHeading = document.querySelector('#hourly-heading');
+const forecastHours = document.querySelector('#forecast-hours');
 const localForecast = document.querySelector('#local-forecast');
+const forecastHeading = document.querySelector('#forecast-heading');
 const forecastDays = document.querySelector('#forecast-days');
 const localSource = document.querySelector('#local-source');
 let video = document.querySelector('#video');
 
-const forecastDate = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-const roadKilometer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false });
+const playerCopy = {
+  en: {
+    playlist: 'Cast Me Now playlist',
+    connecting: 'Connecting to Cast Me Now…',
+    waiting: 'Waiting for the controller or a playable loop. Retrying…',
+    player: 'Player',
+    announcement: 'Announcement',
+    enterFullscreen: 'Go full screen',
+    exitFullscreen: 'Exit full screen',
+    fullscreenHelp: 'Use your browser’s full-screen command',
+    weather: 'Local weather',
+    traffic: 'Traffic nearby',
+    localInformation: 'Local information',
+    setLocation: 'Set this device’s country and postal code in the controller.',
+    loadingLocal: 'Getting local information…',
+    weatherUnavailable: 'Weather information is unavailable.',
+    trafficUnavailable: 'Traffic information is unavailable.',
+    weatherObservations: 'Weather observations',
+    conditionUnavailable: 'Condition unavailable',
+    precipitation: 'Precipitation',
+    wind: 'Wind',
+    hours: 'Next six hours',
+    days: 'Five-day forecast',
+    low: 'Low',
+    high: 'high',
+    metNorway: 'Forecast adapted from MET Norway',
+    noIncidents: 'No reported traffic incidents.',
+    oneIncident: 'reported traffic incident',
+    manyIncidents: 'reported traffic incidents',
+    roadArticle: 'the',
+    onRoad: 'on',
+    nearKilometer: 'near km',
+    delay: 'min delay',
+  },
+  nl: {
+    playlist: 'Cast Me Now-afspeellijst',
+    connecting: 'Verbinding maken met Cast Me Now…',
+    waiting: 'Wachten op de controller of een afspeelbare afspeellijst. Opnieuw proberen…',
+    player: 'Speler',
+    announcement: 'Mededeling',
+    enterFullscreen: 'Volledig scherm',
+    exitFullscreen: 'Volledig scherm verlaten',
+    fullscreenHelp: 'Gebruik de functie voor volledig scherm in uw browser',
+    weather: 'Lokaal weer',
+    traffic: 'Verkeer in de buurt',
+    localInformation: 'Lokale informatie',
+    setLocation: 'Stel het land en de postcode van dit apparaat in via de controller.',
+    loadingLocal: 'Lokale informatie ophalen…',
+    weatherUnavailable: 'Weerinformatie is niet beschikbaar.',
+    trafficUnavailable: 'Verkeersinformatie is niet beschikbaar.',
+    weatherObservations: 'Weerwaarnemingen',
+    conditionUnavailable: 'Onbekend',
+    precipitation: 'Neerslag',
+    wind: 'Wind',
+    hours: 'Komende zes uur',
+    days: 'Vijfdaagse verwachting',
+    low: 'Minimum',
+    high: 'maximum',
+    metNorway: 'Verwachting gebaseerd op MET Norway',
+    noIncidents: 'Geen gemelde verkeersincidenten.',
+    oneIncident: 'gemeld verkeersincident',
+    manyIncidents: 'gemelde verkeersincidenten',
+    roadArticle: 'de',
+    onRoad: 'op',
+    nearKilometer: 'bij km',
+    delay: 'min vertraging',
+  },
+};
+const dutchConditions = {
+  Clear: 'Helder',
+  'Mostly clear': 'Vrij helder',
+  'Partly cloudy': 'Deels bewolkt',
+  Cloudy: 'Bewolkt',
+  Rain: 'Regen',
+  Sleet: 'Natte sneeuw',
+  Snow: 'Sneeuw',
+  Thunderstorms: 'Onweer',
+  Fog: 'Mist',
+};
+const hourlyForecastWindow = 6 * 60 * 60 * 1000;
+const warningIcon = 'M12 3 2 21h20L12 3Z M12 9v5m0 3v.5';
 const sunIcon = 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z';
 const cloudIcon = 'M6 15h12a3.5 3.5 0 0 0 .3-7A5 5 0 0 0 9 7a4 4 0 0 0-3 8Z';
 const forecastIcons = {
@@ -35,6 +120,9 @@ const forecastIcons = {
 let activeVersion;
 let activeItems;
 let locationRevision;
+let language = 'en';
+let copy = playerCopy.en;
+let formats = playerFormats(language);
 let localSnapshot;
 let localInfoRequest;
 let localInfoRequestedAt;
@@ -44,6 +132,48 @@ let slideIndex = 0;
 let slideSequence = 0;
 let slideTimer;
 let controlsTimer;
+
+function playerFormats(language) {
+  const locale = language === 'nl' ? 'nl-NL' : 'en-US';
+  const timeOptions = { hour: '2-digit', minute: '2-digit' };
+  const siteTime = { ...timeOptions, timeZone: 'Europe/Amsterdam' };
+  return {
+    date: new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }),
+    hour: new Intl.DateTimeFormat(language === 'nl' ? locale : 'en-GB', siteTime),
+    trafficTime: new Intl.DateTimeFormat(locale, language === 'nl' ? siteTime : timeOptions),
+    number: new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }),
+  };
+}
+
+function setPlayerLanguage(country) {
+  const nextLanguage = typeof country === 'string' && country.toUpperCase() === 'NL' ? 'nl' : 'en';
+  if (nextLanguage === language) return false;
+
+  language = nextLanguage;
+  copy = playerCopy[language];
+  formats = playerFormats(language);
+  document.documentElement.lang = language;
+  stage.setAttribute('aria-label', copy.playlist);
+  waiting.textContent = copy.connecting;
+  announcementLabel.textContent = copy.announcement;
+  hourlyHeading.textContent = copy.hours;
+  forecastHeading.textContent = copy.days;
+  updateFullscreenLabel();
+  return true;
+}
+
+function updateFullscreenLabel() {
+  fullscreen.textContent = document.fullscreenElement ? copy.exitFullscreen : copy.enterFullscreen;
+}
+
+function conditionLabel(condition, fallback) {
+  if (language === 'nl') return Object.hasOwn(dutchConditions, condition) ? dutchConditions[condition] : fallback;
+  return condition || fallback;
+}
+
+function playerTitle(loop) {
+  return `${loop.content?.displayName || copy.player} · Cast Me Now`;
+}
 
 function nextSlide() {
   showSlide((slideIndex + 1) % slides.length);
@@ -82,9 +212,13 @@ function showSlide(index) {
   slideTimer = window.setTimeout(nextSlide, (slide.seconds || 6) * 1000);
 }
 
+function localInfoNow() {
+  return localSnapshot ? localSnapshot.clockOffset + performance.now() : Date.now();
+}
+
 function currentFeed(kind) {
-  const feed = localSnapshot?.[kind];
-  return feed && Date.parse(feed.expiresAt) > Date.now() ? feed : null;
+  const feed = localSnapshot?.data[kind];
+  return feed && Date.parse(feed.expiresAt) > localInfoNow() ? feed : null;
 }
 
 function updateLocalInfo(kind) {
@@ -92,9 +226,21 @@ function updateLocalInfo(kind) {
   if (currentFeed(kind) || localInfoRequest
     || (localInfoRequestedAt !== undefined && performance.now() - localInfoRequestedAt < 15_000)) return;
 
-  localInfoRequestedAt = performance.now();
+  const requestedAt = performance.now();
+  localInfoRequestedAt = requestedAt;
   const request = fetch('/api/player/local-info', { signal: AbortSignal.timeout(8000) })
-    .then(response => response.ok ? response.json() : null)
+    .then(async response => {
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (data == null) return null;
+
+      // Anchor controller time to the start of the request so network time cannot extend freshness.
+      const controllerDate = Date.parse(response.headers.get('Date'));
+      const clockOffset = Number.isFinite(controllerDate)
+        ? controllerDate - requestedAt
+        : Date.now() - performance.now();
+      return { data, clockOffset };
+    })
     .catch(() => null);
   localInfoRequest = request;
   request.then(snapshot => {
@@ -109,43 +255,78 @@ function renderLocalInfo(kind) {
   const weather = kind === 'weather';
   const feed = currentFeed(kind);
   localInfo.dataset.kind = kind;
-  localKicker.textContent = weather ? 'Local weather' : 'Traffic nearby';
-  localHeading.textContent = localSnapshot?.placeName || 'Local information';
+  localKicker.textContent = weather ? copy.weather : copy.traffic;
+  localHeading.textContent = localSnapshot?.data.placeName || copy.localInformation;
+  localCurrent.replaceChildren();
+  localCurrent.hidden = true;
   localValues.replaceChildren();
+  forecastHours.replaceChildren();
+  localHourly.hidden = true;
   forecastDays.replaceChildren();
   localForecast.hidden = true;
   localSource.textContent = '';
 
   if (!feed) {
-    localSummary.textContent = localSnapshot && !localSnapshot.placeName
-      ? 'Set this device’s country and postal code in the controller.'
-      : localSnapshot === undefined ? 'Getting local information…' : `${weather ? 'Weather' : 'Traffic'} information is unavailable.`;
+    localSummary.textContent = localSnapshot && !localSnapshot.data.placeName
+      ? copy.setLocation
+      : localSnapshot === undefined ? copy.loadingLocal : weather ? copy.weatherUnavailable : copy.trafficUnavailable;
     return;
   }
 
   if (weather) {
-    const temperature = Number.isFinite(feed.temperatureC) ? `${feed.temperatureC} °C` : '';
-    localSummary.textContent = [temperature, feed.condition].filter(Boolean).join(' · ') || 'Weather observations';
-    if (Number.isFinite(feed.precipitationMm)) addLocalValue(`Precipitation ${feed.precipitationMm} mm`);
-    if (Number.isFinite(feed.windKph)) addLocalValue(`Wind ${feed.windKph} km/h`);
+    if (Number.isFinite(feed.temperatureC)) {
+      localCurrent.append(`${formats.number.format(Math.trunc(feed.temperatureC) || 0)} °C`);
+      if (Object.hasOwn(forecastIcons, feed.condition)) localCurrent.append(slideIcon(forecastIcons[feed.condition]));
+      localCurrent.hidden = false;
+    }
+    localSummary.textContent = conditionLabel(feed.condition, copy.weatherObservations);
+    if (Number.isFinite(feed.precipitationMm)) addLocalValue(`${copy.precipitation} ${formats.number.format(feed.precipitationMm)} mm`);
+    if (Number.isFinite(feed.windKph)) addLocalValue(`${copy.wind} ${formats.number.format(feed.windKph)} km/h`);
+    renderHourlyForecast(feed.hourlyForecast);
     renderForecast(feed.forecast);
   } else {
     const incidents = Array.isArray(feed.incidents) ? feed.incidents : [];
-    localSummary.textContent = incidents.length === 0 ? 'No reported traffic incidents.'
-      : `${incidents.length} reported traffic ${incidents.length === 1 ? 'incident' : 'incidents'}`;
+    localSummary.textContent = incidents.length === 0 ? copy.noIncidents
+      : `${formats.number.format(incidents.length)} ${incidents.length === 1 ? copy.oneIncident : copy.manyIncidents}`;
     for (const incident of incidents.slice(0, 3)) {
-      const delay = Number.isFinite(incident.delayMinutes) && incident.delayMinutes > 0 ? `${incident.delayMinutes} min delay` : '';
-      const road = incident.road && (/^[AN]\d+$/i.test(incident.road) ? `the ${incident.road}` : incident.road);
+      const delay = Number.isFinite(incident.delayMinutes) && incident.delayMinutes > 0
+        ? `${formats.number.format(incident.delayMinutes)} ${copy.delay}` : '';
+      const road = incident.road && (/^[AN]\d+$/i.test(incident.road) ? `${copy.roadArticle} ${incident.road}` : incident.road);
       const kilometer = road && Number.isFinite(incident.kilometerMarker)
-        ? `near km ${roadKilometer.format(incident.kilometerMarker)}` : '';
-      const description = [incident.description, kilometer, road && `on ${road}`].filter(Boolean).join(' ');
-      addLocalValue([description, delay].filter(Boolean).join(' · '));
+        ? `${copy.nearKilometer} ${formats.number.format(incident.kilometerMarker)}` : '';
+      const description = [incident.description, kilometer, road && `${copy.onRoad} ${road}`].filter(Boolean).join(' ');
+      addLocalValue([description, delay].filter(Boolean).join(' · '), true);
     }
   }
 
   const updated = Date.parse(feed.validAt || feed.fetchedAt);
-  const time = Number.isFinite(updated) ? new Date(updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  localSource.textContent = [feed.source, time].filter(Boolean).join(' · ');
+  const time = Number.isFinite(updated) ? (weather ? formats.hour : formats.trafficTime).format(updated) : '';
+  const source = weather && feed.source === playerCopy.en.metNorway ? copy.metNorway : feed.source;
+  localSource.textContent = [source, time].filter(Boolean).join(' · ');
+}
+
+function renderHourlyForecast(forecast) {
+  if (!Array.isArray(forecast)) return;
+  const now = localInfoNow();
+  const lastHour = now + hourlyForecastWindow;
+
+  for (const hour of forecast) {
+    const validAt = Date.parse(hour?.validAt);
+    if (!(validAt > now && validAt <= lastHour) || !Number.isFinite(hour.temperatureC)) continue;
+
+    const card = document.createElement('li');
+    const time = document.createElement('time');
+    time.dateTime = hour.validAt;
+    time.textContent = formats.hour.format(validAt);
+    const temperature = document.createElement('span');
+    temperature.className = 'forecast-range';
+    temperature.textContent = `${formats.number.format(Math.trunc(hour.temperatureC) || 0)} °C`;
+    card.append(time, forecastConditions(hour.condition), temperature);
+    forecastHours.append(card);
+    if (forecastHours.childElementCount === 6) break;
+  }
+
+  localHourly.hidden = forecastHours.childElementCount === 0;
 }
 
 function renderForecast(forecast) {
@@ -160,29 +341,32 @@ function renderForecast(forecast) {
     const card = document.createElement('li');
     const dateLabel = document.createElement('time');
     dateLabel.dateTime = day.date;
-    dateLabel.textContent = forecastDate.format(date);
-
-    const conditions = document.createElement('div');
-    conditions.className = 'forecast-conditions';
-    const label = document.createElement('span');
-    label.textContent = day.condition || 'Condition unavailable';
-    if (Object.hasOwn(forecastIcons, day.condition)) conditions.append(forecastIcon(forecastIcons[day.condition]));
-    conditions.append(label);
+    dateLabel.textContent = formats.date.format(date);
 
     const range = document.createElement('span');
     range.className = 'forecast-range';
-    const low = Math.round(day.lowC);
-    const high = Math.round(day.highC);
+    const low = formats.number.format(Math.round(day.lowC) || 0);
+    const high = formats.number.format(Math.round(day.highC) || 0);
     range.textContent = `${low}° / ${high}°`;
-    range.setAttribute('aria-label', `Low ${low} °C, high ${high} °C`);
-    card.append(dateLabel, conditions, range);
+    range.setAttribute('aria-label', `${copy.low} ${low} °C, ${copy.high} ${high} °C`);
+    card.append(dateLabel, forecastConditions(day.condition), range);
     forecastDays.append(card);
   }
 
   localForecast.hidden = forecastDays.childElementCount === 0;
 }
 
-function forecastIcon(pathData) {
+function forecastConditions(condition) {
+  const conditions = document.createElement('div');
+  conditions.className = 'forecast-conditions';
+  const label = document.createElement('span');
+  label.textContent = conditionLabel(condition, copy.conditionUnavailable);
+  if (Object.hasOwn(forecastIcons, condition)) conditions.append(slideIcon(forecastIcons[condition]));
+  conditions.append(label);
+  return conditions;
+}
+
+function slideIcon(pathData) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
@@ -193,10 +377,19 @@ function forecastIcon(pathData) {
   return svg;
 }
 
-function addLocalValue(text) {
+function addLocalValue(text, trafficIncident = false) {
   if (!text) return;
   const entry = document.createElement('li');
-  entry.textContent = text;
+  if (trafficIncident) {
+    entry.className = 'traffic-incident';
+    const icon = slideIcon(warningIcon);
+    icon.classList.add('traffic-warning');
+    const detail = document.createElement('span');
+    detail.textContent = text;
+    entry.append(icon, detail);
+  } else {
+    entry.textContent = text;
+  }
   localValues.append(entry);
 }
 
@@ -268,7 +461,7 @@ async function activateLoop(loop) {
   images = preparedImages;
   slides = nextSlides;
   activeVersion = loop.version;
-  document.title = `${loop.content?.displayName || 'Player'} · Cast Me Now`;
+  document.title = playerTitle(loop);
   waiting.hidden = true;
   showSlide(0);
 }
@@ -279,9 +472,10 @@ async function checkForUpdate() {
     if (!response.ok) throw new Error('The controller is unavailable.');
 
     const loop = await response.json();
+    const languageChanged = setPlayerLanguage(loop.country);
     stage.dataset.rotation = loop.rotationDegrees === 90 ? 90 : 0;
     const revision = loop.locationRevision ?? 0;
-    if (revision !== locationRevision) {
+    if (languageChanged || revision !== locationRevision) {
       locationRevision = revision;
       localSnapshot = undefined;
       localInfoRequest = undefined;
@@ -291,9 +485,11 @@ async function checkForUpdate() {
     if (loop.version !== activeVersion || items !== activeItems) {
       await activateLoop(loop);
       activeItems = items;
+    } else if (languageChanged) {
+      document.title = playerTitle(loop);
     }
   } catch {
-    if (activeVersion === undefined) waiting.textContent = 'Waiting for the controller or a playable loop. Retrying…';
+    if (activeVersion === undefined) waiting.textContent = copy.waiting;
   }
 
   if (!localInfo.hidden) updateLocalInfo(localInfo.dataset.kind);
@@ -334,13 +530,11 @@ if (document.fullscreenEnabled) {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch {
-      fullscreen.textContent = 'Use your browser’s full-screen command';
+      fullscreen.textContent = copy.fullscreenHelp;
     }
   });
 
-  document.addEventListener('fullscreenchange', () => {
-    fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Go full screen';
-  });
+  document.addEventListener('fullscreenchange', updateFullscreenLabel);
 }
 
 checkForUpdate();

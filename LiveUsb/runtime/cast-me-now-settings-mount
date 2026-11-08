@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+mount_dir=/var/lib/castmenow-live
+medium=$(findmnt -n -M /run/live/medium -o SOURCE) || exit 0
+[[ "$medium" =~ ^/dev/[a-zA-Z0-9]+$ && -b "$medium" ]] || exit 0
+parent=$(lsblk -dn -o PKNAME "$medium")
+disk=${parent:-${medium##*/}}
+[[ "$disk" =~ ^[a-zA-Z0-9]+$ && -b "/dev/$disk" ]] || exit 0
+[[ $(lsblk -dn -o RM "/dev/$disk") == 1 ]] || exit 0
+udevadm info -q property -n "/dev/$disk" | grep -Fxq 'ID_BUS=usb' || exit 0
+
+for child in /sys/class/block/"$disk"/*; do
+    [[ -r "$child/partition" && -b "/dev/${child##*/}" ]] || continue
+    partition=/dev/${child##*/}
+    [[ $(blkid -s TYPE -o value "$partition" || true) == ext4 ]] || continue
+    [[ $(blkid -s LABEL -o value "$partition" || true) == castmenow-data ]] || continue
+    if mount -t ext4 -o rw,nosuid,nodev,noexec "$partition" "$mount_dir"; then
+        printf 'Mounted Cast Me Now settings from %s on boot USB %s.\n' "$partition" "$disk"
+    fi
+    exit 0
+done

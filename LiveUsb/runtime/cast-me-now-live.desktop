@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Cast Me Now Player
+Comment=Play the published loop from your Cast Me Now controller
+Exec=/usr/local/bin/cast-me-now-live
+Terminal=true
+Categories=AudioVideo;
