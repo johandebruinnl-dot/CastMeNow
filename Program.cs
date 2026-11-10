@@ -168,13 +168,18 @@ app.MapPost("/api/controller/shutdown", (HttpContext context) =>
 app.MapPut("/api/controller/address", (HttpRequest request, ControllerAddressEdit edit) =>
     Handle(() => Results.Ok(controllerSettings.Update(edit, request))));
 app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
+// Older agents use the original Windows URLs to fetch the exact bytes named by their signed manifests.
 app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
-    () => AgentDownload("update-windows-x64.msi", "application/octet-stream",
-        downloadName: "CastMeNow.PlayerAgent-win-x64.msi", fallbackFileName: "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"));
+    (bool? manual) => AgentDownload("application/octet-stream", "CastMeNow.PlayerAgent-win-x64.msi", manual == true
+        ? ["CastMeNow.PlayerAgent-win-x64-1.3.0.msi", "update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]
+        : ["update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]));
 app.MapMethods(windowsAgentDownloadPath, ["GET", "HEAD"],
-    () => AgentDownload("CastMeNow.PlayerAgent-win-x64.zip", "application/zip"));
+    (bool? manual) => AgentDownload("application/zip", "CastMeNow.PlayerAgent-win-x64.zip", manual == true
+        ? ["CastMeNow.PlayerAgent-win-x64-1.3.0.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
+        : ["CastMeNow.PlayerAgent-win-x64.zip"]));
 app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"],
-    () => AgentDownload("CastMeNow.PlayerAgent-linux-x64.tar.gz", "application/gzip"));
+    () => AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz",
+        "CastMeNow.PlayerAgent-linux-x64-1.3.0.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz"));
 app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
 app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));
@@ -188,6 +193,16 @@ projects.MapGet("", () => store.GetProjects());
 projects.MapPost("", (ProjectCreate edit) => Handle(() => Results.Ok(store.CreateProject(edit))));
 projects.MapGet("/{id}", (string id) => ProjectResult(store.GetProject(id)));
 projects.MapPut("/{id}", (string id, ProjectEdit edit) => Handle(() => ProjectResult(store.SaveProject(id, edit))));
+projects.MapDelete("/{id}", (HttpContext context, string id) =>
+{
+    if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return store.DeleteProject(id) switch
+    {
+        ProjectDeletion.Deleted => Results.NoContent(),
+        ProjectDeletion.Published => Results.Conflict(new { error = "Publish another project before deleting the current one." }),
+        _ => Results.NotFound(new { error = "Project not found." })
+    };
+});
 projects.MapPost("/{id}/publish", (string id, HttpRequest request) =>
 {
     // JSON and a custom editor header both require a browser CORS preflight off-origin.
@@ -204,11 +219,11 @@ projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
 
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
-app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides) =>
+app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides) =>
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
-        device?.Country, birthdaySlides: birthdaySlides == true);
+        device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -236,8 +251,9 @@ app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval appr
 
 var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
-tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides) => tvPairing.FindDevice(context.Request) is { } tv
-    ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country, birthdaySlides: birthdaySlides == true))
+tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides) => tvPairing.FindDevice(context.Request) is { } tv
+    ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
+        birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv
@@ -400,12 +416,11 @@ static IResult VideoFile(string? path) => path is null
     ? Results.NotFound()
     : Results.File(path, "video/mp4", enableRangeProcessing: true);
 
-static IResult AgentDownload(string fileName, string contentType, string? downloadName = null, string? fallbackFileName = null)
+static IResult AgentDownload(string contentType, string downloadName, params string[] fileNames)
 {
-    var path = AgentArtifactPath(fileName);
-    if (fallbackFileName is not null && !File.Exists(path)) path = AgentArtifactPath(fallbackFileName);
-    return File.Exists(path)
-        ? Results.File(path, contentType, fileDownloadName: downloadName ?? fileName, enableRangeProcessing: true)
+    var path = fileNames.Select(AgentArtifactPath).FirstOrDefault(File.Exists);
+    return path is not null
+        ? Results.File(path, contentType, fileDownloadName: downloadName, enableRangeProcessing: true)
         : Results.NotFound(new { error = "This player package is not included in this controller build." });
 }
 

@@ -94,6 +94,8 @@ app.MapGet("/player/player.css", () => PlayerResource("player.css", "text/css; c
 app.MapGet("/player/announcement-templates.css", () => PlayerResource("announcement-templates.css", "text/css; charset=utf-8"));
 app.MapGet("/player/birthday-slide.css", () => PlayerResource("birthday-slide.css", "text/css; charset=utf-8"));
 app.MapGet("/player/birthday-slide.js", () => PlayerResource("birthday-slide.js", "text/javascript; charset=utf-8"));
+app.MapGet("/player/extra-slides.css", () => PlayerResource("extra-slides.css", "text/css; charset=utf-8"));
+app.MapGet("/player/extra-slides.js", () => PlayerResource("extra-slides.js", "text/javascript; charset=utf-8"));
 app.MapGet("/player/brands/{name}", (string name) => name switch
 {
     "eltra.svg" or "eltra-circuits.svg" or "vanwees.svg" => PlayerResource($"brands/{name}", "image/svg+xml"),

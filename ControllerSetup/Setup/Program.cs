@@ -84,7 +84,7 @@ internal static class Program
             zip.ExtractToDirectory(staging.FullName);
             var script = Path.Combine(staging.FullName, "Install-ControllerService.ps1");
             var launcher = Path.Combine(staging.FullName, "CastMeNow.Launcher.exe");
-            var arguments = new List<string> { "-LauncherPath", launcher };
+            var arguments = new List<string> { "-PackageDirectory", staging.FullName, "-LauncherPath", launcher };
             if (dataDirectory.Length > 0)
             {
                 arguments.AddRange(["-DataDirectory", dataDirectory]);

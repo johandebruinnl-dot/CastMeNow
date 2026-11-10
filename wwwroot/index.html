@@ -7,7 +7,9 @@
     <link rel="stylesheet" href="/controller.css">
     <link rel="stylesheet" href="/player/announcement-templates.css">
     <link rel="stylesheet" href="/player/birthday-slide.css">
+    <link rel="stylesheet" href="/player/extra-slides.css">
     <script src="/player/birthday-slide.js" defer></script>
+    <script src="/player/extra-slides.js" defer></script>
     <script src="/controller.js" defer></script>
 </head>
 <body>
@@ -34,7 +36,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.4.2">v1.4.2</span>
+                    <span class="controller-version" aria-label="Controller version 1.5.1">v1.5.1</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -73,6 +75,7 @@
                         <span class="hint" id="project-state"></span>
                     </div>
                     <div class="project-actions">
+                        <button class="button danger" id="delete-project" type="button">Delete project</button>
                         <button class="button secondary" id="save-project" type="button">Save project</button>
                         <button class="button primary" id="publish-project" type="button">Publish to all devices</button>
                     </div>
@@ -177,12 +180,53 @@
                                 <ol class="birthday-rows" id="birthday-rows" aria-labelledby="birthday-list-heading"></ol>
                                 <button class="button secondary compact" id="add-birthday-row" type="button">+ Add birthday</button>
                             </div>
+                            <div id="event-fields" hidden>
+                                <div class="extra-slide-fields">
+                                    <div>
+                                        <label for="event-date">Event date</label>
+                                        <input id="event-date" type="date">
+                                    </div>
+                                    <div>
+                                        <label for="event-time">Event time (optional)</label>
+                                        <input id="event-time" type="time">
+                                    </div>
+                                </div>
+                                <label for="event-location">Location (optional)</label>
+                                <input id="event-location" type="text" maxlength="120">
+                                <label for="event-message">Event details (optional)</label>
+                                <textarea id="event-message" rows="4" maxlength="800"></textarea>
+                            </div>
+                            <div id="employee-fields" hidden>
+                                <label for="employee-story">Employee story</label>
+                                <textarea id="employee-story" rows="6" maxlength="3000"></textarea>
+                                <div class="extra-slide-fields">
+                                    <div>
+                                        <label for="employee-photo-side">Portrait side</label>
+                                        <select id="employee-photo-side">
+                                            <option value="left">Left</option>
+                                            <option value="right">Right</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="employee-photo-position">Portrait crop</label>
+                                        <select id="employee-photo-position">
+                                            <option value="top">Top</option>
+                                            <option value="center">Center</option>
+                                            <option value="bottom">Bottom</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <label class="checkbox-field">
+                                    <input id="employee-scroll" type="checkbox" aria-describedby="employee-scroll-hint"> Scroll longer stories
+                                </label>
+                                <p class="hint extra-slide-hint" id="employee-scroll-hint">Full-screen preview shows the scrolling story. Displays give longer stories extra reading time.</p>
+                            </div>
                             <div id="duration-field">
                                 <label for="item-duration">Seconds on screen</label>
                                 <input id="item-duration" type="number" min="2" max="60" step="1">
                             </div>
                             <div class="inspector-media" id="background-fields">
-                                <span class="field-heading">Background image</span>
+                                <span class="field-heading" id="background-heading">Background image</span>
                                 <span id="background-name" class="hint"></span>
                                 <div class="inline-actions">
                                     <button class="button secondary compact" id="choose-background" type="button">Choose background</button>
@@ -291,8 +335,8 @@
                 <h2 id="windows-player-heading">Windows x64</h2>
                 <p class="hint">Open the MSI to install, or extract the portable ZIP and follow its included guide.</p>
                 <div class="inline-actions">
-                    <a class="button secondary" href="/api/controller/agent-downloads/windows-msi" data-controller-path="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
-                    <a class="button secondary" href="/api/controller/agent-downloads/windows-x64" data-controller-path="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
+                    <a class="button secondary" href="/api/controller/agent-downloads/windows-msi?manual=true" data-controller-path="/api/controller/agent-downloads/windows-msi?manual=true" download>Windows x64 (MSI)</a>
+                    <a class="button secondary" href="/api/controller/agent-downloads/windows-x64?manual=true" data-controller-path="/api/controller/agent-downloads/windows-x64?manual=true" download>Windows x64 (ZIP)</a>
                 </div>
             </section>
             <section class="panel settings-panel" aria-labelledby="linux-player-heading">
@@ -391,7 +435,8 @@
     <dialog id="pair-tv-dialog" aria-labelledby="pair-tv-heading">
         <form id="pair-tv-form" class="dialog-body">
             <h2 id="pair-tv-heading">Pair TV</h2>
-            <p class="hint">Open My TV in the TV browser and enter the code displayed on the screen.</p>
+            <p class="hint">Open <a id="pair-tv-url" href="/mytv" data-controller-path="/mytv" target="_blank" rel="noopener">My TV</a> in the TV browser. Then enter the code shown on the TV.</p>
+            <p class="hint" id="pair-tv-local-address" hidden>For a separate TV, enable network access for the controller and save its network address in Settings.</p>
             <label for="pair-tv-code">Pairing code</label>
             <input id="pair-tv-code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" autofocus>
             <p class="error" id="pair-tv-error" role="alert"></p>
@@ -419,7 +464,7 @@
     <dialog class="announcement-dialog" id="announcement-dialog" aria-labelledby="announcement-dialog-heading" aria-describedby="announcement-dialog-hint">
         <div class="dialog-body">
             <h2 id="announcement-dialog-heading">Choose an announcement template</h2>
-            <p id="announcement-dialog-hint" class="hint">Choose a layout for your announcement or add a monthly birthday slide.</p>
+            <p id="announcement-dialog-hint" class="hint">Choose a layout for your announcement, birthday, event, or new employee slide.</p>
             <ul class="announcement-choices" id="announcement-choices"></ul>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-announcement" type="button">Cancel</button>

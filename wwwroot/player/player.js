@@ -10,6 +10,7 @@ const announcementLabel = document.querySelector('#announcement-label');
 const announcementLogo = document.querySelector('#announcement-logo');
 const announcementMotion = document.querySelector('#announcement-motion');
 const birthday = document.querySelector('#birthday');
+const extraSlide = document.querySelector('#extra-slide');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -201,6 +202,9 @@ function showSlide(index) {
   announcementMotion.hidden = true;
   announcement.toggleAttribute('data-welcome-motion', false);
   birthday.hidden = slide.kind !== 'birthday';
+  extraSlide.hidden = slide.kind !== 'event' && slide.kind !== 'employee';
+  extraSlide.replaceChildren();
+  let duration = slide.seconds || 6;
   photo.hidden = slide.kind !== 'image';
   localInfo.hidden = slide.kind !== 'weather' && slide.kind !== 'traffic';
   video.hidden = true;
@@ -222,6 +226,14 @@ function showSlide(index) {
       language,
       celebrate: true,
     }));
+  } else if (!extraSlide.hidden) {
+    const content = extraSlides.create(slide, {
+      templateId: slide.announcementTemplate,
+      backgroundUrl: images.get(slide.backgroundUrl),
+      language,
+    });
+    extraSlide.append(content);
+    duration = Math.max(duration, extraSlides.startStoryScroll(content));
   } else if (slide.kind === 'announcement') {
     const welcome = slide.announcementTemplate === 'eltra-welcome';
     const template = welcome ? 'eltra' : slide.announcementTemplate;
@@ -260,7 +272,7 @@ function showSlide(index) {
     photo.src = images.get(slide.url);
     photo.alt = slide.name || '';
   }
-  slideTimer = window.setTimeout(nextSlide, (slide.seconds || 6) * 1000);
+  slideTimer = window.setTimeout(nextSlide, duration * 1000);
 }
 
 function localInfoNow() {
@@ -576,7 +588,7 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const response = await fetch(`${playerApi}/loop?localSlides=true&birthdaySlides=true`, { signal: timeoutSignal(8000) });
+    const response = await fetch(`${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true`, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {
         window.location.reload();

@@ -6,7 +6,7 @@ param(
     [Parameter(ParameterSetName = 'Install')]
     [string] $ListenUrls,
     [Parameter(ParameterSetName = 'Install')]
-    [string] $PackageDirectory = $PSScriptRoot,
+    [string] $PackageDirectory,
     [Parameter(ParameterSetName = 'Install')]
     [string] $LauncherPath,
     [Parameter(Mandatory, ParameterSetName = 'Start')]
@@ -118,7 +118,8 @@ function Resume-Controller {
 }
 
 function Install-Controller {
-    $package = (Get-Item -LiteralPath $PackageDirectory).FullName
+    $packagePath = if ($PackageDirectory) { $PackageDirectory } else { $PSScriptRoot }
+    $package = (Get-Item -LiteralPath $packagePath).FullName
     if ($installRoot.StartsWith($package.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -or
         $package -ieq $installRoot) {
         throw 'Choose a dedicated package folder.'

@@ -266,6 +266,8 @@ main { padding-block: 1.35rem 3rem; }
 }
 .item-symbol[data-kind="announcement"] { color: #59417c; background: #eee8f5; }
 .item-symbol[data-kind="birthday"] { color: #8c3b2d; background: #fbe9df; }
+.item-symbol[data-kind="event"] { color: #185b65; background: #e0f4f5; }
+.item-symbol[data-kind="employee"] { color: #654d26; background: #f5ecd6; }
 .item-symbol[data-kind="video"] { color: #7c4320; background: #fcebd9; }
 .item-symbol img { width: 100%; height: 100%; object-fit: cover; }
 .item-summary { min-width: 0; display: grid; gap: 0.12rem; }
@@ -371,6 +373,8 @@ main { padding-block: 1.35rem 3rem; }
 .announcement-label-toggle { display: flex; align-items: center; gap: 0.45rem; }
 .announcement-label-toggle input { width: auto; margin: 0; }
 .announcement-size-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 9rem)); gap: 0.65rem; margin-top: 0.65rem; }
+.extra-slide-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+.extra-slide-hint { margin-bottom: 0.8rem; }
 .announcement-label-toggle, .checkbox-field { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.7rem; }
 .announcement-label-toggle input, .checkbox-field input { width: 1rem; min-height: 1rem; margin: 0; accent-color: var(--accent); }
 #birthday-fields { margin-bottom: 0.9rem; }
@@ -497,6 +501,7 @@ dialog {
 dialog::backdrop { background: #172b2292; }
 .dialog-body { padding: 1.2rem; }
 .dialog-body > .hint { margin: 0.3rem 0 1rem; }
+#pair-tv-url { overflow-wrap: anywhere; }
 .dialog-actions { justify-content: flex-end; margin-top: 1rem; }
 .announcement-dialog { width: min(100% - 2rem, 53rem); }
 .announcement-choices {

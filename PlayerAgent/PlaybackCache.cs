@@ -163,6 +163,8 @@ internal sealed class PlaybackCache
             {
                 case "announcement":
                 case "birthday":
+                case "event":
+                case "employee":
                     if (item.BackgroundUrl is { } background) yield return (background, false);
                     break;
                 case "image":
@@ -287,7 +289,13 @@ internal sealed record PlaylistItem(string Kind, string? Title, string? Message,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MessageScale = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HideAnnouncementLabel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BirthdayTextScale = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventTime = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventLocation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoSide = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoPosition = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null);
 internal sealed record BirthdayEntry(string Name, string Date);
 internal sealed record CachedPlaylist(Guid Id, Uri Controller, Playlist Source, Dictionary<string, string> Assets);
 internal sealed record MediaAsset(string Path, string ContentType);

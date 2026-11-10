@@ -85,17 +85,23 @@ internal sealed partial class PlaylistStore
     }
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
-        bool birthdaySlides = false)
+        bool birthdaySlides = false, bool eventEmployeeSlides = false)
     {
         lock (gate)
         {
             var active = Projects.Active;
             var dutch = country == "NL";
-            if (active is not null && !birthdaySlides && active.Items.Any(item => item.Kind == "birthday"))
+            if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
+                || (!eventEmployeeSlides && item.Kind is ("event" or "employee"))))
             {
                 active = active with
                 {
-                    Items = active.Items.Select(item => item.Kind == "birthday" ? BirthdayFallback(item, dutch) : item).ToArray()
+                    Items = active.Items.Select(item => item.Kind switch
+                    {
+                        "birthday" when !birthdaySlides => BirthdayFallback(item, dutch),
+                        "event" or "employee" when !eventEmployeeSlides => AnnouncementFallback(item),
+                        _ => item
+                    }).ToArray()
                 };
             }
             var content = active is null ? View(state.Published.Content, "/api/player") : CompatibilityView(active, dutch);
@@ -125,6 +131,23 @@ internal sealed partial class PlaylistStore
         Birthdays = null,
         BirthdayHighlightColor = null
     };
+
+    private static PlaybackItem AnnouncementFallback(PlaybackItem item)
+    {
+        var message = item.Message ?? "";
+        if (item.Kind == "event")
+        {
+            var dateTime = string.Join(" ", new[] { item.EventDate, item.EventTime }.Where(value => !string.IsNullOrEmpty(value)));
+            message = string.Join("\n", new[] { dateTime, item.EventLocation, item.Message }.Where(value => !string.IsNullOrEmpty(value)));
+        }
+        if (message.Length > 500)
+        {
+            var length = char.IsHighSurrogate(message[498]) ? 498 : 499;
+            message = message[..length].TrimEnd() + "…";
+        }
+        return new PlaybackItem("announcement", item.Title, message, item.Seconds,
+            BackgroundUrl: item.BackgroundUrl, AnnouncementTemplate: item.AnnouncementTemplate);
+    }
 
     public (bool Weather, bool Traffic) GetPublishedLocalSlides()
     {

@@ -62,6 +62,19 @@ internal sealed partial class PlaylistStore
         }
     }
 
+    public ProjectDeletion DeleteProject(string id)
+    {
+        lock (gate)
+        {
+            if (FindProject(id) is null) return ProjectDeletion.Missing;
+            if (Projects.Active?.ProjectId == id) return ProjectDeletion.Published;
+
+            var saved = Projects.Saved.Where(project => project.Id != id).ToArray();
+            Commit(state with { Projects = Projects with { Saved = saved } });
+            return ProjectDeletion.Deleted;
+        }
+    }
+
     public async Task<ProjectAssetView?> UploadProjectAsset(string id, IFormFile file, CancellationToken cancellationToken)
     {
         lock (gate)
@@ -79,7 +92,8 @@ internal sealed partial class PlaylistStore
 
         lock (gate)
         {
-            var project = FindProject(id)!;
+            var project = FindProject(id);
+            if (project is null) return null;
             if (staged is not null) PersistVideo(staged);
             else PersistProjectImage(image!);
 
@@ -204,9 +218,9 @@ internal sealed partial class PlaylistStore
             return new ProjectItem(item.Id, "image", Seconds: seconds, AssetId: RequireAsset(project, item.AssetId, "image").Id);
         }
 
-        if (item.Kind is not ("announcement" or "birthday"))
+        if (item.Kind is not ("announcement" or "birthday" or "event" or "employee"))
         {
-            throw new ArgumentException("Choose announcement, birthday, image, video, traffic, or weather for each loop item.");
+            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, traffic, or weather for each loop item.");
         }
 
         var title = item.Title?.Trim() ?? "";
@@ -234,6 +248,47 @@ internal sealed partial class PlaylistStore
         }
 
         var message = item.Message?.Trim() ?? "";
+        if (item.Kind == "event")
+        {
+            title = Required(title, "Event title", 100);
+            if (!DateOnly.TryParseExact(item.EventDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                throw new ArgumentException("Enter a valid event date in YYYY-MM-DD format.");
+            }
+            var time = string.IsNullOrEmpty(item.EventTime) ? null : item.EventTime;
+            if (time is not null && !TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                throw new ArgumentException("Enter a valid event time in HH:mm format.");
+            }
+            var location = item.EventLocation?.Trim();
+            if (location?.Length > 120 || message.Length > 800)
+            {
+                throw new ArgumentException("Use up to 120 characters for the event location and 800 for the message.");
+            }
+            return new ProjectItem(item.Id, "event", title, message, seconds, BackgroundAssetId: background,
+                AnnouncementTemplate: template, EventDate: item.EventDate, EventTime: time,
+                EventLocation: string.IsNullOrEmpty(location) ? null : location);
+        }
+        if (item.Kind == "employee")
+        {
+            title = Required(title, "Employee name", 100);
+            if (message.Length > 3000) throw new ArgumentException("Use up to 3000 characters for the employee story.");
+            var side = item.EmployeePhotoSide switch
+            {
+                null or "" or "left" => null,
+                "right" => "right",
+                _ => throw new ArgumentException("Choose left or right for the employee photo.")
+            };
+            var position = item.EmployeePhotoPosition switch
+            {
+                null or "" or "center" => null,
+                "top" or "bottom" => item.EmployeePhotoPosition,
+                _ => throw new ArgumentException("Choose top, center, or bottom for the employee photo crop.")
+            };
+            return new ProjectItem(item.Id, "employee", title, message, seconds, BackgroundAssetId: background,
+                AnnouncementTemplate: template, EmployeePhotoSide: side, EmployeePhotoPosition: position,
+                EmployeeScroll: item.EmployeeScroll == false ? false : null);
+        }
         if (title.Length > 100 || message.Length > 500 || (title.Length == 0 && message.Length == 0))
         {
             throw new ArgumentException("Enter an announcement title or message. Use up to 100 characters for the title and 500 for the message.");
@@ -326,7 +381,8 @@ internal sealed partial class PlaylistStore
             asset is null ? null : AssetUrl(asset, "/api/player/media"), asset?.Name,
             background is null ? null : AssetUrl(background, "/api/player/media"), item.AnnouncementTemplate,
             item.Birthdays, item.BirthdayHighlightColor, item.TitlePosition, item.TitleScale, item.MessageScale,
-            item.HideAnnouncementLabel, item.BirthdayTextScale, item.BirthdayCentered);
+            item.HideAnnouncementLabel, item.BirthdayTextScale, item.BirthdayCentered, item.EventDate, item.EventTime,
+            item.EventLocation, item.EmployeePhotoSide, item.EmployeePhotoPosition, item.EmployeeScroll);
     }
 
     private static object ProjectDetail(MediaProject project) => new
@@ -389,6 +445,7 @@ internal sealed partial class PlaylistStore
 
 internal sealed record ProjectCreate(string? Name);
 internal sealed record ProjectEdit(string? Name, ProjectItem?[]? Items);
+internal enum ProjectDeletion { Deleted, Missing, Published }
 internal sealed record ProjectItem(string Id, string Kind, string? Title = null, string? Message = null, int? Seconds = null,
     string? AssetId = null, string? BackgroundAssetId = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null,
@@ -399,7 +456,13 @@ internal sealed record ProjectItem(string Id, string Kind, string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MessageScale = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HideAnnouncementLabel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BirthdayTextScale = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventTime = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventLocation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoSide = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoPosition = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null);
 internal sealed record BirthdayEntry(string? Name, string? Date);
 internal sealed record ProjectAsset(string Id, string Kind, string Name, string ContentType);
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);
@@ -417,4 +480,10 @@ internal sealed record PlaybackItem(string Kind, string? Title = null, string? M
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MessageScale = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HideAnnouncementLabel = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BirthdayTextScale = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventTime = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventLocation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoSide = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoPosition = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null);

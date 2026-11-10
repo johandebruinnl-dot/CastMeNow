@@ -22,7 +22,7 @@ const mediaStorageFields = $('media-storage-fields');
 const backupButton = $('download-controller-backup');
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
+const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
 const announcementTemplates = new Map([
     ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
     ['eltra', { name: 'Eltra', description: 'White masthead, blue machinery hero, and orange circuit artwork.', previewTitle: 'Engineering update' }],
@@ -35,6 +35,7 @@ const videoAccept = 'video/mp4,.mp4';
 const defaultDuration = 6;
 const localSlideDuration = 10;
 const birthdaySlideDuration = 12;
+const extraSlideDuration = { event: 12, employee: 20 };
 const defaultBirthdayHighlight = '#dc4405';
 const birthdayRowLimit = 120;
 const birthdayMonthLimit = 18;
@@ -118,6 +119,9 @@ function itemName(item) {
     if (item.kind === 'birthday') {
         return item.title?.trim() || 'Monthly birthdays';
     }
+    if (isExtraSlide(item)) {
+        return item.title?.trim() || kindLabel[item.kind];
+    }
     return assetFor(item.assetId)?.name || kindLabel[item.kind];
 }
 
@@ -125,8 +129,12 @@ function itemTiming(item) {
     return item.kind === 'video' ? 'Plays to end' : (item.seconds ?? slideDuration(item)) + ' sec';
 }
 
+function isExtraSlide(item) {
+    return item?.kind === 'event' || item?.kind === 'employee';
+}
+
 function usesAnnouncementTemplate(item) {
-    return item?.kind === 'announcement' || item?.kind === 'birthday';
+    return item?.kind === 'announcement' || item?.kind === 'birthday' || isExtraSlide(item);
 }
 
 function announcementTemplateId(item) {
@@ -146,7 +154,7 @@ function isLocalSlide(kind) {
 
 function slideDuration(item) {
     if (item?.kind === 'birthday') return birthdaySlideDuration;
-    return isLocalSlide(item?.kind) ? localSlideDuration : defaultDuration;
+    return extraSlideDuration[item?.kind] ?? (isLocalSlide(item?.kind) ? localSlideDuration : defaultDuration);
 }
 
 function renderProjects() {
@@ -187,6 +195,9 @@ function renderProjects() {
 function updateProjectActions() {
     $('new-project').disabled = busy;
     $('project-workspace').inert = busy;
+    const isPublished = project?.id === activeProjectId;
+    $('delete-project').disabled = busy || !project || isPublished;
+    $('delete-project').title = isPublished ? 'Publish another project before deleting this one.' : '';
     $('save-project').disabled = busy || !dirty;
     $('publish-project').disabled = busy || !project?.items.length;
     $('project-state').textContent = dirty ? 'Unsaved changes' : 'Saved project';
@@ -223,7 +234,7 @@ function renderSequence() {
         icon.className = 'item-symbol';
         icon.dataset.kind = item.kind;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = { announcement: 'Aa', birthday: 'BD', image: '▧', video: '▶', traffic: 'T', weather: 'W' }[item.kind];
+        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W' }[item.kind];
         const image = item.kind === 'image' ? assetFor(item.assetId) : null;
         if (image) {
             const thumb = document.createElement('img');
@@ -270,6 +281,19 @@ function drawScreen(screen, item, asset, background) {
         }));
         return;
     }
+    if (isExtraSlide(item)) {
+        const slide = extraSlides.create(item, {
+            templateId: announcementTemplateId(item),
+            backgroundUrl: background?.url,
+            language: 'en',
+        });
+        screen.append(slide);
+        if (item.kind === 'employee' && item.employeeScroll !== false
+            && screen === previewScreen && document.fullscreenElement === previewScreen) {
+            extraSlides.startStoryScroll(slide);
+        }
+        return;
+    }
     const localSlide = isLocalSlide(item.kind);
     if (item.kind === 'announcement' || localSlide) {
         const templateId = announcementTemplateId(item);
@@ -282,8 +306,9 @@ function drawScreen(screen, item, asset, background) {
             slide.toggleAttribute('data-dense', (item.title?.length || 0) > 60 || (item.message?.length || 0) > 240);
         }
         const imageUrl = background?.url || (brandId ? '/player/brands/' + brandId + '-hero.jpg' : null);
+        let motion;
         if (welcome && !background && screen === previewScreen) {
-            const motion = document.createElement('video');
+            motion = document.createElement('video');
             motion.className = 'announcement-template-image';
             motion.muted = motion.defaultMuted = motion.loop = motion.autoplay = motion.playsInline = true;
             motion.poster = imageUrl;
@@ -323,6 +348,7 @@ function drawScreen(screen, item, asset, background) {
         }
         if (!localSlide) announcementLayout.apply(slide, item);
         screen.append(slide);
+        motion?.play().catch(() => {});
         return;
     }
     if (!asset) {
@@ -358,17 +384,25 @@ function renderPreview(redraw = true) {
 function renderInspector() {
     const item = selectedItem();
     const isBirthday = item?.kind === 'birthday';
+    const isEvent = item?.kind === 'event';
+    const isEmployee = item?.kind === 'employee';
     const isTextSlide = usesAnnouncementTemplate(item);
     $('item-settings').hidden = !item;
     $('announcement-fields').hidden = !isTextSlide;
-    $('announcement-message-field').hidden = isBirthday;
+    $('announcement-message-field').hidden = item?.kind !== 'announcement';
     $('birthday-fields').hidden = !isBirthday;
+    $('event-fields').hidden = !isEvent;
+    $('employee-fields').hidden = !isEmployee;
     $('background-fields').hidden = !isTextSlide;
     $('replace-fields').hidden = item?.kind !== 'image' && item?.kind !== 'video';
     $('duration-field').hidden = !item || item.kind === 'video';
-    announcementTemplateInput.querySelector('option[value="eltra-welcome"]').disabled = isBirthday;
+    announcementTemplateInput.querySelector('option[value="eltra-welcome"]').disabled = item?.kind !== 'announcement';
     announcementTemplateInput.value = announcementTemplateId(item);
-    $('item-title-label').textContent = isBirthday ? 'Birthday slide title (optional)' : 'Announcement title';
+    $('item-title-label').textContent = {
+        birthday: 'Birthday slide title (optional)',
+        event: 'Event title',
+        employee: 'Employee name or headline',
+    }[item?.kind] ?? 'Announcement title';
     $('item-title').value = item?.title ?? '';
     $('item-title').placeholder = isBirthday ? 'Use the current month' : '';
     $('item-message').value = item?.message ?? '';
@@ -378,8 +412,23 @@ function renderInspector() {
     $('item-message-scale').value = item?.messageScale ?? 100;
     $('item-duration').value = item?.seconds ?? slideDuration(item);
     $('item-media-name').textContent = assetFor(item?.assetId)?.name ?? '';
-    $('background-name').textContent = assetFor(item?.backgroundAssetId)?.name ?? 'Default background';
+    $('background-heading').textContent = isEmployee ? 'Employee portrait' : 'Background image';
+    $('background-name').textContent = assetFor(item?.backgroundAssetId)?.name ?? (isEmployee ? 'No portrait selected' : 'Default background');
+    $('choose-background').textContent = isEmployee ? 'Choose portrait' : 'Choose background';
+    $('clear-background').textContent = isEmployee ? 'Remove portrait' : 'Use default';
     $('clear-background').hidden = !item?.backgroundAssetId;
+    if (isEvent) {
+        $('event-date').value = item.eventDate ?? '';
+        $('event-time').value = item.eventTime ?? '';
+        $('event-location').value = item.eventLocation ?? '';
+        $('event-message').value = item.message ?? '';
+    }
+    if (isEmployee) {
+        $('employee-story').value = item.message ?? '';
+        $('employee-photo-side').value = item.employeePhotoSide ?? 'left';
+        $('employee-photo-position').value = item.employeePhotoPosition ?? 'center';
+        $('employee-scroll').checked = item.employeeScroll !== false;
+    }
     if (isBirthday) {
         birthdayHighlightInput.value = item.birthdayHighlightColor || defaultBirthdayHighlight;
         $('birthday-text-scale').value = item.birthdayTextScale ?? 100;
@@ -512,10 +561,27 @@ async function openProject(id) {
     await workspaceAction(async () => showProject(await requestState(projectPath(id))));
 }
 
+async function deleteProject(id) {
+    await requestState(projectPath(id), undefined, 'DELETE');
+    projects = projects.filter(saved => saved.id !== id);
+    project = null;
+    selectedId = null;
+    dirty = false;
+    $('project-workspace').hidden = true;
+    $('empty-project').hidden = false;
+    $('empty-project-message').textContent = 'Project deleted. Choose or create a project for your next loop.';
+    const next = projects.find(saved => saved.id === activeProjectId) ?? projects[0];
+    if (next) {
+        showProject(await requestState(projectPath(next.id)));
+        editorFeedback.textContent = 'Project deleted.';
+    }
+}
+
 function updateSummary(summary) {
     projects = summary.projects;
     activeProjectId = summary.activeProjectId;
     publishedVersion = summary.publishedVersion;
+    updateProjectActions();
     renderProjects();
 }
 
@@ -538,6 +604,7 @@ function showControllerAddress(address, resetInput = false) {
     for (const link of document.querySelectorAll('a[data-controller-path]')) {
         link.href = value + link.dataset.controllerPath;
     }
+    showPairTvUrl();
     $('open-controller-address').hidden = !value;
     addressFields.disabled = false;
 }
@@ -788,6 +855,16 @@ function validateProject() {
                 throw new Error('Set birthday text size between 50% and 175%.');
             }
         }
+        if (isExtraSlide(item)) {
+            if (!item.title?.trim()) {
+                selectItem(item.id);
+                throw new Error(item.kind === 'event' ? 'Enter an event title.' : 'Enter an employee name or headline.');
+            }
+            if (item.kind === 'event' && !/^\d{4}-\d{2}-\d{2}$/.test(item.eventDate ?? '')) {
+                selectItem(item.id);
+                throw new Error('Choose an event date.');
+            }
+        }
         if (item.kind === 'announcement' && [item.titleScale, item.messageScale].some(scale =>
             scale != null && (!Number.isInteger(scale) || scale < 50 || scale > 175))) {
             selectItem(item.id);
@@ -890,6 +967,30 @@ function renderAnnouncementTemplates() {
         ...birthdayDraft,
         birthdays: [{ name: 'Alex', date: birthdaySlides.dateKey() }],
     }, () => birthdayRows.querySelector('input'));
+
+    const eventDraft = {
+        kind: 'event', announcementTemplate: null, title: '', message: '', eventDate: '', seconds: extraSlideDuration.event,
+    };
+    const exampleDate = new Date();
+    exampleDate.setDate(exampleDate.getDate() + 7);
+    addAnnouncementChoice('Event', 'A date, time, location, and details for an upcoming event.', eventDraft, {
+        ...eventDraft,
+        title: 'Team open day',
+        eventDate: exampleDate.getFullYear() + '-' + birthdaySlides.dateKey(exampleDate),
+        eventTime: '14:00',
+        eventLocation: 'Main workshop',
+        message: 'Come see what the team has been building.',
+    }, () => $('item-title'));
+
+    const employeeDraft = {
+        kind: 'employee', announcementTemplate: null, title: '', message: '',
+        employeePhotoSide: 'left', employeePhotoPosition: 'center', employeeScroll: true, seconds: extraSlideDuration.employee,
+    };
+    addAnnouncementChoice('New Employee', 'Introduce a teammate with a portrait and story.', employeeDraft, {
+        ...employeeDraft,
+        title: 'Welcome, Alex!',
+        message: 'Alex is joining the engineering team. Say hello when you see Alex in the workshop.',
+    }, () => $('item-title'));
 }
 
 function addAnnouncementChoice(label, detail, draft, sample, focusTarget) {
@@ -953,7 +1054,7 @@ function showMediaPreview() {
     $('insert-media').disabled = !pendingMedia;
     $('media-caption').textContent = pendingMedia ? pendingMedia.name : 'Preview at TV proportions.';
     const announcement = mediaMode === 'background' ? selectedItem() : null;
-    if (pendingMedia && (announcement?.kind === 'birthday' || announcementTemplateId(announcement))) {
+    if (pendingMedia && (announcement?.kind === 'birthday' || isExtraSlide(announcement) || announcementTemplateId(announcement))) {
         drawScreen(mediaPreview, announcement, null, pendingMedia);
     } else {
         drawScreen(mediaPreview, pendingMedia, pendingMedia);
@@ -969,7 +1070,7 @@ function showMediaDialog(mode) {
     const library = project.media.filter(asset => !allowKind || asset.kind === allowKind);
     $('media-dialog-heading').textContent = {
         insert: 'Add media',
-        background: 'Choose background image',
+        background: selectedItem()?.kind === 'employee' ? 'Choose employee portrait' : 'Choose background image',
         replace: 'Replace media',
     }[mode];
     $('media-dialog-hint').textContent = mode === 'insert'
@@ -996,7 +1097,7 @@ function showMediaDialog(mode) {
     $('media-position').value = String(selectedIndex < 0 ? project.items.length : selectedIndex + 1);
     $('insert-media').textContent = {
         insert: 'Insert in loop',
-        background: 'Use as background',
+        background: selectedItem()?.kind === 'employee' ? 'Use as portrait' : 'Use as background',
         replace: 'Replace media',
     }[mode];
     showMediaPreview();
@@ -1145,6 +1246,9 @@ $('fullscreen-preview').addEventListener('click', async () => {
         editorError.textContent = 'Full-screen preview is unavailable in this browser.';
     }
 });
+document.addEventListener('fullscreenchange', () => {
+    if (selectedItem()?.kind === 'employee') renderPreview();
+});
 projectName.addEventListener('input', markDirty);
 announcementTemplateInput.addEventListener('change', event => {
     editSelected('announcementTemplate', event.target.value || null);
@@ -1168,11 +1272,26 @@ addBirthdayRow.addEventListener('click', () => {
 });
 $('item-title').addEventListener('input', event => editSelected('title', event.target.value));
 $('item-message').addEventListener('input', event => editSelected('message', event.target.value));
+$('event-date').addEventListener('input', event => editSelected('eventDate', event.target.value || null));
+$('event-time').addEventListener('input', event => editSelected('eventTime', event.target.value || null));
+$('event-location').addEventListener('input', event => editSelected('eventLocation', event.target.value));
+$('event-message').addEventListener('input', event => editSelected('message', event.target.value));
+$('employee-story').addEventListener('input', event => editSelected('message', event.target.value));
+$('employee-photo-side').addEventListener('change', event => editSelected('employeePhotoSide', event.target.value));
+$('employee-photo-position').addEventListener('change', event => editSelected('employeePhotoPosition', event.target.value));
+$('employee-scroll').addEventListener('change', event => editSelected('employeeScroll', event.target.checked));
 $('item-title-position').addEventListener('change', event => editSelected('titlePosition', event.target.value || null));
 $('item-title-scale').addEventListener('input', event => editAnnouncementScale('titleScale', event.target.valueAsNumber));
 $('item-message-scale').addEventListener('input', event => editAnnouncementScale('messageScale', event.target.valueAsNumber));
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
+$('delete-project').addEventListener('click', () => {
+    if (!project || project.id === activeProjectId || busy) return;
+    const { id, name } = project;
+    if (window.confirm('Delete “' + name + '”? This cannot be undone.')) {
+        workspaceAction(() => deleteProject(id));
+    }
+});
 $('publish-project').addEventListener('click', () => {
     if (!window.confirm('Publish this project to all displays?')) {
         return;
@@ -1279,7 +1398,15 @@ const pairTvCode = $('pair-tv-code');
 const pairTvError = $('pair-tv-error');
 const pairTvSubmit = $('submit-pair-tv');
 
+function showPairTvUrl() {
+    const link = $('pair-tv-url');
+    link.textContent = link.href;
+    const { hostname } = new URL(link.href);
+    $('pair-tv-local-address').hidden = hostname !== 'localhost' && hostname !== '[::1]' && !hostname.startsWith('127.');
+}
+
 $('pair-tv').addEventListener('click', () => {
+    showPairTvUrl();
     pairTvCode.value = '';
     pairTvError.textContent = '';
     $('pair-tv-feedback').textContent = '';

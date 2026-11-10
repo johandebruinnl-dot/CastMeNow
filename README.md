@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.4.2 and the player agent source is version 1.2.7.
+The controller source is version 1.5.1 and the player agent source is version 1.3.0.
 
 ## Run on Windows
 
@@ -25,7 +25,11 @@ On a Birthday slide, enter names and recurring dates as month and day. The playe
 
 Press Enter in the announcement title to add a line break. **Hide the Announcement label** hides the label and its accent rule for that slide.
 
-Refresh a browser player after upgrading the controller to load the new controls and layouts. Installed players need agent 1.2.5 or newer for animated birthdays and custom text placement. Older players receive birthdays as text announcements.
+Choose **Event** to add a date, time, location, and description. **New Employee** places a portrait beside the story. Choose the portrait side and crop, and turn on scrolling for stories that extend beyond the screen. The player gives a scrolling story time to finish before moving on.
+
+Use **Delete project** to remove the selected saved project after confirming. Publish a different project before deleting the one currently on air.
+
+Refresh a browser player after upgrading the controller to load the new layouts. Installed players need agent 1.3.0 for the Event and New Employee layouts, or 1.2.5 for animated birthdays and custom text placement. Earlier versions receive slides they don't support as text announcements.
 
 ## Open the player on the mini PC
 
