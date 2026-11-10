@@ -91,7 +91,8 @@ internal sealed class PlaybackCache
             {
                 if (itemsChanged || playlist.RotationDegrees != previous.Source.RotationDegrees.GetValueOrDefault()
                     || playlist.LocationRevision.GetValueOrDefault() != previous.Source.LocationRevision.GetValueOrDefault()
-                    || !string.Equals(playlist.Country, previous.Source.Country, StringComparison.Ordinal))
+                    || !string.Equals(playlist.Country, previous.Source.Country, StringComparison.Ordinal)
+                    || !string.Equals(playlist.DefaultLanguage, previous.Source.DefaultLanguage, StringComparison.Ordinal))
                 {
                     await Commit(previous with { Source = playlist }, cancellationToken);
                 }
@@ -277,7 +278,7 @@ internal sealed class PlaybackCache
 }
 
 internal sealed record Playlist(int Version, LoopContent? Content, PlaylistItem[]? Items, int? RotationDegrees = null,
-    int? LocationRevision = null, string? Country = null);
+    int? LocationRevision = null, string? Country = null, string? DefaultLanguage = null);
 internal sealed record LoopContent(string DisplayName, string Title, string Message, int DurationSeconds,
     bool PhotoFirst, string? ImageUrl, string ImageName, string? VideoUrl, string? VideoName);
 internal sealed record PlaylistItem(string Kind, string? Title, string? Message, int? Seconds, string? Url, string? Name,

@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [string] $DotNet = 'dotnet',
-    [string] $OutputDirectory
+    [string] $OutputDirectory,
+    [string] $ScreenSaverTemplate,
+    [switch] $OmitInstallScript
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,8 +18,14 @@ if (Test-Path -LiteralPath $output) {
     throw "Choose a new output directory. The path already exists: $output"
 }
 
-& $DotNet publish $project -c Release -r win-x64 --self-contained true -o $output
+$publishOptions = @()
+if ($ScreenSaverTemplate) {
+    $publishOptions += "-p:ScreenSaverTemplate=$ScreenSaverTemplate"
+}
+& $DotNet publish $project -c Release -r win-x64 --self-contained true -o $output @publishOptions
 if ($LASTEXITCODE -ne 0) { throw 'Controller publish failed.' }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-ControllerService.ps1') -Destination $output
+if (!$OmitInstallScript) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Install-ControllerService.ps1') -Destination $output
+}
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\docs\windows-controller-service.md') -Destination (Join-Path $output 'README.md')
 Write-Output "Controller service package: $output"

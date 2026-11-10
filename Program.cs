@@ -8,8 +8,10 @@ const string serviceName = "CastMeNow";
 const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
 const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
-const string linuxAgentVersion = "1.3.5";
+const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
+const string linuxAgentVersion = "1.3.6";
 const string linuxAgentFile = "CastMeNow.PlayerAgent-linux-x64-" + linuxAgentVersion + ".tar.gz";
+const string linuxArmAgentFile = "CastMeNow.PlayerAgent-linux-arm64-" + linuxAgentVersion + ".tar.gz";
 
 var isWindowsService = WindowsServiceHelpers.IsWindowsService();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -70,7 +72,8 @@ app.Use(async (context, next) =>
 {
     var path = context.Request.Path;
     var isRead = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
-    var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath or linuxAgentDownloadPath);
+    var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath
+        or linuxAgentDownloadPath or linuxArmAgentDownloadPath);
     var isPlayerPath = path.StartsWithSegments("/player")
         || path.StartsWithSegments("/api/player")
         || string.Equals(path.Value?.TrimEnd('/'), "/mytv", StringComparison.OrdinalIgnoreCase)
@@ -170,6 +173,8 @@ app.MapPost("/api/controller/shutdown", (HttpContext context) =>
 });
 app.MapPut("/api/controller/address", (HttpRequest request, ControllerAddressEdit edit) =>
     Handle(() => Results.Ok(controllerSettings.Update(edit, request))));
+app.MapPut("/api/controller/language", (HttpRequest request, ControllerLanguageEdit edit) =>
+    HandleEditor(request, () => Results.Ok(controllerSettings.UpdateLanguage(edit))));
 app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
 // Older agents use the original Windows URLs to fetch the exact bytes named by their signed manifests.
 app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
@@ -189,6 +194,14 @@ app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response) 
     }
 
     return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz");
+});
+app.MapMethods(linuxArmAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response) =>
+{
+    if (File.Exists(AgentArtifactPath(linuxArmAgentFile)))
+    {
+        response.Headers["X-CastMeNow-Agent-Version"] = linuxAgentVersion;
+    }
+    return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-arm64.tar.gz", linuxArmAgentFile);
 });
 app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
@@ -272,6 +285,28 @@ projects.MapPost("/{id}/media", (string id, HttpRequest request) => UploadProjec
 projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
     (string id, string assetId) => ProjectMedia(store.GetProjectMedia(id, assetId)));
 
+projects.MapPost("/{id}/export/screensaver", async (string id, HttpContext context) =>
+{
+    if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!context.Request.HasJsonContentType()) return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+    try
+    {
+        var edit = await context.Request.ReadFromJsonAsync<ProjectEdit>(context.RequestAborted);
+        if (edit is null) return Results.BadRequest(new { error = "Choose a project to export." });
+        var project = store.PrepareScreenSaver(id, edit, controllerSettings.Read().DefaultLanguage);
+        return project is null ? Results.NotFound(new { error = "Project not found." })
+            : await ScreenSaverExport.DownloadAsync(project, app.Environment, context, app.Logger);
+    }
+    catch (JsonException)
+    {
+        return Results.BadRequest(new { error = "The screen saver project is invalid." });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+});
+
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
 app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides) =>
@@ -279,7 +314,7 @@ app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birth
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
         device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true,
-        deviceId: device?.DeviceId);
+        deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -318,7 +353,8 @@ var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
 tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides) => tvPairing.FindDevice(context.Request) is { } tv
     ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
-        birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId))
+        birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId,
+        defaultLanguage: controllerSettings.Read().DefaultLanguage))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv

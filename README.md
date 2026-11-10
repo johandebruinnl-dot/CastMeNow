@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.7.0. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
+The controller source is version 1.8.0. The Linux x64 and ARM64 downloads are agent 1.3.6. The Windows downloads are agent 1.3.3.
 
 ## Run on Windows
 
@@ -35,7 +35,7 @@ Use **Delete project** to remove the selected saved project after confirming. Pu
 
 In **Registered Players**, select a retired device and choose **Remove player**. This also unpairs a TV. An installed agent can register again if it reconnects.
 
-Use **Export project** to save the current draft as a widescreen PDF or PowerPoint. Edge and Chrome can open a Save As dialog when you use the local controller address. Each page uses the slide’s appearance from the editor. Video appears as a still, and traffic and weather show their location setup messages.
+Use **Export project** to save the current draft as a widescreen PDF, PowerPoint, or Windows screen saver. Edge and Chrome can open a Save As dialog when you use the local controller address. The screen saver keeps video and animations. PDF and PowerPoint use still frames, and all three formats show setup messages for traffic and weather.
 
 Use the theme switch next to **Open TV player** to choose the controller’s daylight or dark appearance.
 
@@ -102,3 +102,8 @@ For Dutch road numbers, named exits or junctions, and approximate kilometer mark
 - [Controller DNS address](docs/controller-address.md)
 - [Windows controller service](docs/windows-controller-service.md)
 - [Windows screen saver](docs/windows-screen-saver.md)
+- [Register a smart TV or a Debian Raspberry Pi](docs/register-a-player.md)
+
+## License
+
+Cast Me Now’s original code and documentation are available under the [MIT License](LICENSE). Bundled dependencies retain their own licenses. Eltra and Van Wees logos, imagery, and branded media under `wwwroot/player/brands` are subject to their respective owners’ terms.

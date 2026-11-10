@@ -12,6 +12,7 @@
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../ScreenSaverBundle.cs" Link="ScreenSaverBundle.cs" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
     <EmbeddedResource Include="$(ProjectBundle)" LogicalName="ProjectBundle.zip" Condition="'$(ProjectBundle)' != ''" />
   </ItemGroup>

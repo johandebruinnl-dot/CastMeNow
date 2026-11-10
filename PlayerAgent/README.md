@@ -8,7 +8,7 @@ On Windows, extract the Windows x64 bundle and run this in PowerShell from the e
 .\CastMeNow.PlayerAgent.exe --controller http://192.168.2.3:5080
 ```
 
-On Linux, extract the Linux x64 bundle. Install Chromium or Chrome if it is missing and run this from the extracted folder:
+On Linux, extract the bundle that matches your machine. Use Linux ARM64 on a Raspberry Pi with 64-bit Debian. Install Chromium or Chrome if it is missing and run this from the extracted folder:
 
 ```sh
 chmod +x CastMeNow.PlayerAgent
@@ -38,8 +38,9 @@ From the project root with the .NET 10 SDK:
 ```powershell
 dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnablePortableUpdates=true -p:DebugType=None -o .\PlayerAgent\dist\win-x64
 dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o .\PlayerAgent\dist\linux-x64
+dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-arm64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o .\PlayerAgent\dist\linux-arm64
 ```
 
 For Windows, archive only `CastMeNow.PlayerAgent.exe` and this README at the root of the ZIP. Name it `CastMeNow.PlayerAgent-win-x64-<version>.zip`. Publish it with `PlayerAgent\Installer\Publish-PlayerUpdate.ps1 -ZipPath <path>` before building the controller release.
 
-For Linux, archive the executable `CastMeNow.PlayerAgent` and this README at the root of `CastMeNow.PlayerAgent-linux-x64-<version>.tar.gz`. Preserve the executable permission and use the same version in the controller’s Linux download configuration.
+For each Linux build, archive `CastMeNow.PlayerAgent`, this README, and `LICENSE` at the root of `PlayerAgent/dist/CastMeNow.PlayerAgent-linux-<architecture>-<version>.tar.gz`. Preserve the executable permission and use the same version in the controller’s Linux download configuration.

@@ -13,6 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../WindowsApp.cs" Link="WindowsApp.cs" />
+    <Compile Include="../WindowsControllerService.cs" Link="WindowsControllerService.cs" />
+    <Compile Include="../../ControllerAddress.cs" Link="ControllerAddress.cs" />
     <EmbeddedResource Include="$(ControllerPackage)" LogicalName="CastMeNow.ControllerPackage.zip" Condition="'$(ControllerPackage)' != ''" />
   </ItemGroup>
 </Project>

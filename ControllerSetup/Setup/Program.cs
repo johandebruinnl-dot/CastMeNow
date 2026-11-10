@@ -1,5 +1,7 @@
+using CastMeNow;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 internal static class Program
 {
@@ -16,9 +18,10 @@ internal static class Program
 
         try
         {
-            if (args is ["--install", var dataDirectory, var listenUrls])
+            if (args.Length is 3 or 5 && args[0] == "--install")
             {
-                InstallAsync(dataDirectory, listenUrls).GetAwaiter().GetResult();
+                InstallAsync(args[1], args[2], args.ElementAtOrDefault(3), args.ElementAtOrDefault(4))
+                    .GetAwaiter().GetResult();
                 return 0;
             }
             if (args.Length != 0)
@@ -44,12 +47,13 @@ internal static class Program
         {
             var requestFile = Path.GetFullPath(requestPath);
             logPath = Path.ChangeExtension(requestFile, ".log");
-            await File.WriteAllTextAsync(logPath, "Reading the installation request." + Environment.NewLine);
+            if (string.Equals(requestFile, logPath, StringComparison.OrdinalIgnoreCase))
+                logPath = requestFile + ".log";
             using var request = JsonDocument.Parse(await File.ReadAllTextAsync(requestFile));
-            var dataDirectory = request.RootElement.TryGetProperty("dataDirectory", out var data) ? data.GetString() : null;
-            var listenUrls = request.RootElement.TryGetProperty("listenUrls", out var urls) ? urls.GetString() : null;
-            await File.AppendAllTextAsync(logPath, "Installing the controller service." + Environment.NewLine);
-            var editor = await InstallAsync(dataDirectory ?? "", listenUrls ?? "");
+            string? ReadOption(string name) => request.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
+            await File.WriteAllTextAsync(logPath, "Installing the controller service." + Environment.NewLine);
+            var editor = await InstallAsync(ReadOption("dataDirectory"), ReadOption("listenUrls"),
+                ReadOption("controllerAddress"), ReadOption("defaultLanguage"));
             await File.AppendAllTextAsync(logPath, "CASTMENOW_EDITOR_URL=" + editor.AbsoluteUri + Environment.NewLine);
             return 0;
         }
@@ -65,9 +69,17 @@ internal static class Program
         }
     }
 
-    internal static async Task<Uri> InstallAsync(string dataDirectory, string listenUrls)
+    internal static Task<Uri> InstallAsync(string? dataDirectory, string? listenUrls,
+        string? controllerAddress, string? defaultLanguage) => Task.Run(() =>
     {
         WindowsApp.RequireAdministrator();
+        defaultLanguage = defaultLanguage?.Trim().ToLowerInvariant();
+        if (defaultLanguage is not (null or "" or "en" or "nl"))
+        {
+            throw new ArgumentException("Select English or Nederlands for the default language.");
+        }
+        // Validate before taking the existing service offline. Apply the selected port once known.
+        ControllerAddress.Normalize(controllerAddress, Uri.UriSchemeHttp, null);
         using var package = typeof(Program).Assembly.GetManifestResourceStream("CastMeNow.ControllerPackage.zip")
             ?? throw new InvalidOperationException("The controller package is missing. Build setup with Publish-ControllerSetup.ps1.");
         using var zip = new ZipArchive(package, ZipArchiveMode.Read);
@@ -82,18 +94,9 @@ internal static class Program
         try
         {
             zip.ExtractToDirectory(staging.FullName);
-            var script = Path.Combine(staging.FullName, "Install-ControllerService.ps1");
-            var launcher = Path.Combine(staging.FullName, "CastMeNow.Launcher.exe");
-            var arguments = new List<string> { "-PackageDirectory", staging.FullName, "-LauncherPath", launcher };
-            if (dataDirectory.Length > 0)
-            {
-                arguments.AddRange(["-DataDirectory", dataDirectory]);
-            }
-            if (listenUrls.Length > 0)
-            {
-                arguments.AddRange(["-ListenUrls", listenUrls]);
-            }
-            return await WindowsApp.RunServiceScriptAsync(script, arguments);
+            return WindowsControllerService.Install(staging.FullName, dataDirectory, listenUrls,
+                (directory, editor) => SaveSettings(directory,
+                    ControllerAddress.Normalize(controllerAddress, editor.Scheme, editor.Port), defaultLanguage));
         }
         finally
         {
@@ -107,6 +110,52 @@ internal static class Program
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+    });
+
+    private static Action? SaveSettings(string directory, string? address, string? language)
+    {
+        if (address is null && string.IsNullOrEmpty(language)) return null;
+
+        var path = Path.Combine(directory, "controller-settings.json");
+        byte[]? previous = null;
+        if (File.Exists(path))
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException("The controller settings file must not be a symbolic link.");
+            }
+            previous = File.ReadAllBytes(path);
+        }
+
+        var settings = previous is null ? new JsonObject() : JsonNode.Parse(previous) as JsonObject
+            ?? throw new InvalidDataException("The controller settings file is invalid.");
+        if (address is not null) settings["address"] = address;
+        if (!string.IsNullOrEmpty(language)) settings["defaultLanguage"] = language;
+
+        ReplaceSettings(path, JsonSerializer.SerializeToUtf8Bytes(settings));
+        return () =>
+        {
+            if (previous is null) File.Delete(path);
+            else ReplaceSettings(path, previous);
+        };
+    }
+
+    private static void ReplaceSettings(string path, byte[] data)
+    {
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+            {
+                file.Write(data);
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
         }
     }
 }

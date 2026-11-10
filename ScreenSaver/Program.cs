@@ -6,8 +6,20 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        try
+        {
+            Run(args);
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("Could not read the saved Cast Me Now project.", "Cast Me Now Screen Saver",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
 
-        var parts = args.Length == 0 ? [OfflineProject.IsEmbedded ? "/s" : "/c"] : args[0].Split(':', 2);
+    private static void Run(string[] args)
+    {
+        var parts = args.Length == 0 ? [OfflineProject.HasBundle ? "/s" : "/c"] : args[0].Split(':', 2);
         var handleText = parts.Length > 1 ? parts[1] : args.ElementAtOrDefault(1);
         var parent = long.TryParse(handleText, NumberStyles.None, CultureInfo.InvariantCulture, out var handle)
             ? new IntPtr(handle)
@@ -16,7 +28,7 @@ internal static class Program
 
         if (mode == "c")
         {
-            if (OfflineProject.IsEmbedded)
+            if (OfflineProject.HasBundle)
             {
                 MessageBox.Show("This screen saver plays a saved Cast Me Now project from the file.", "Cast Me Now Screen Saver");
             }

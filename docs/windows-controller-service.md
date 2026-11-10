@@ -1,12 +1,12 @@
 # Cast Me Now for Windows
 
-Run **CastMeNow.Setup.exe** on a Windows x64 host. Setup installs the controller and its bundled .NET runtime, starts the service, and opens the browser editor. Windows Services lists it as **Cast Me Now Controller**. The service name is `CastMeNow`.
+Run **CastMeNow.Setup.exe** on a Windows x64 host. The single executable installs the controller and its bundled .NET runtime, creates and starts the Windows service directly, and opens the browser editor. Windows Services lists it as **Cast Me Now Controller**. The service name is `CastMeNow`.
 
 ## Install or upgrade
 
 1. If you are moving from a manually launched controller, stop it and back up its data folder. Put user-scoped weather and traffic settings in the data folder’s `feed-settings.json` so the service can read them before sign-in.
-2. Double-click **CastMeNow.Setup.exe**. Choose the existing controller data folder if you want to carry over your projects, published loop, uploads, and player settings. A fresh install defaults to `%ProgramData%\Cast Me Now\Data`. An upgrade keeps the existing data folder and listener settings by default.
-3. For TVs or players on the network, enter `http://0.0.0.0:5080` in **Controller listeners** and allow inbound access from the approved networks in Windows Firewall. The default listener is local. In the editor, save the DNS name or LAN IP under **Settings → Controller address**.
+2. Double-click **CastMeNow.Setup.exe**. Choose English or Nederlands as the default player language. Enter the controller’s IP address or fully qualified domain name. Setup saves it under **Settings → Controller address**. A fresh install uses `%ProgramData%\Cast Me Now\Data` by default. An upgrade can reuse the existing address, language, data folder, and listener settings.
+3. For TVs or players on the network, enter `http://0.0.0.0:5080` in **Controller listeners** and allow inbound access from the approved networks in Windows Firewall. The default listener is local. A plain IP address or hostname uses the controller listener’s port. Enter a full URL to specify an HTTPS address or a different advertised port.
 4. Choose **Install and start**, then approve the Windows administrator prompt. After setup, choose **Cast Me Now** from Start whenever you want to open the editor.
 
 The installer uses the dedicated `NT SERVICE\CastMeNow` account and grants it Modify permission on the data directory. It checks the local player endpoint before setting the service to Automatic. View startup failures in **Event Viewer → Windows Logs → Application**.

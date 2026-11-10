@@ -17,6 +17,10 @@ const addressInput = $('controller-address');
 const addressFields = $('controller-address-fields');
 const addressFeedback = $('controller-address-feedback');
 const addressError = $('controller-address-error');
+const languageInput = $('controller-language');
+const languageFields = $('controller-language-fields');
+const languageFeedback = $('controller-language-feedback');
+const languageError = $('controller-language-error');
 const mediaStorageInput = $('media-storage-path');
 const mediaStorageFields = $('media-storage-fields');
 const backupButton = $('download-controller-backup');
@@ -62,6 +66,8 @@ let pendingMedia = null;
 let pendingObjectUrl = null;
 let savedControllerAddress = '';
 let savingControllerAddress = false;
+let savedPlayerLanguage = 'en';
+let savingPlayerLanguage = false;
 let savedMediaStoragePath = '';
 let savingMediaStorage = false;
 let shuttingDown = false;
@@ -694,10 +700,12 @@ function showControllerAddress(address, resetInput = false) {
 
 async function loadControllerAddress() {
     try {
-        const { address } = await requestState('/api/player/controller-address');
+        const { address, defaultLanguage } = await requestState('/api/player/controller-address');
         showControllerAddress(address, true);
+        showPlayerLanguage(defaultLanguage);
     } catch (error) {
         addressError.textContent = 'Could not load the controller address. ' + error.message;
+        languageError.textContent = 'Could not load the default player language. ' + error.message;
     }
 }
 
@@ -718,6 +726,31 @@ $('controller-address-form').addEventListener('submit', async event => {
     } finally {
         savingControllerAddress = false;
         addressFields.disabled = false;
+    }
+});
+
+function showPlayerLanguage(value) {
+    savedPlayerLanguage = value === 'nl' ? 'nl' : 'en';
+    languageInput.value = savedPlayerLanguage;
+    languageFields.disabled = false;
+}
+
+$('controller-language-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    savingPlayerLanguage = true;
+    languageFields.disabled = true;
+    languageFeedback.textContent = 'Saving player language…';
+    languageError.textContent = '';
+    try {
+        const { defaultLanguage } = await requestState('/api/controller/language', { defaultLanguage: languageInput.value }, 'PUT');
+        showPlayerLanguage(defaultLanguage);
+        languageFeedback.textContent = 'Default player language saved.';
+    } catch (error) {
+        languageFeedback.textContent = '';
+        languageError.textContent = error.message;
+    } finally {
+        savingPlayerLanguage = false;
+        languageFields.disabled = false;
     }
 });
 
@@ -797,7 +830,8 @@ backupButton.addEventListener('click', async () => {
 });
 
 function hasUnsavedSettings() {
-    return addressInput.value !== savedControllerAddress || mediaStorageInput.value !== savedMediaStoragePath;
+    return addressInput.value !== savedControllerAddress || mediaStorageInput.value !== savedMediaStoragePath
+        || languageInput.value !== savedPlayerLanguage;
 }
 
 const shutdownDialog = $('shutdown-dialog');
@@ -826,7 +860,7 @@ shutdownDialog.addEventListener('cancel', event => {
 $('shutdown-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (shuttingDown) return;
-    if (savingControllerAddress || savingMediaStorage || backupButton.disabled) {
+    if (savingControllerAddress || savingPlayerLanguage || savingMediaStorage || backupButton.disabled) {
         shutdownError.textContent = 'Wait for the current operation to finish, then try again.';
         return;
     }
@@ -1030,23 +1064,37 @@ async function exportProject(format) {
     // Ask for the destination while the export button click still grants browser activation.
     const handle = await projectExportFiles.pick(format, name);
     if (handle === null) return;
+    let savedToFile = handle !== undefined;
 
     editorFeedback.textContent = 'Preparing export…';
     try {
-        await projectExport.create(format, name, handle, project.items, (surface, item) => {
-            const asset = assetFor(item.assetId);
-            drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
-            return item.title || asset?.name || kindLabel[item.kind];
-        }, (slide, total) => {
-            editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
-        });
+        if (format === 'scr') {
+            const response = await fetch(projectPath() + '/export/screensaver', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CastMeNow-Editor': '1' },
+                body: JSON.stringify({ name, items: project.items }),
+            });
+            if (!response.ok) {
+                const result = await response.json().catch(() => null);
+                throw new Error(result?.error || result?.detail || 'The controller could not create the Windows screen saver.');
+            }
+            savedToFile = await projectExportFiles.saveScreenSaver(name, response, handle);
+        } else {
+            await projectExport.create(format, name, handle, project.items, (surface, item) => {
+                const asset = assetFor(item.assetId);
+                drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
+                return item.title || asset?.name || kindLabel[item.kind];
+            }, (slide, total) => {
+                editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
+            });
+        }
     } catch (error) {
         editorFeedback.textContent = '';
         throw error;
     }
-    editorFeedback.textContent = handle === undefined
-        ? 'Export sent to your browser’s downloads.'
-        : 'Project saved to the selected file.';
+    editorFeedback.textContent = savedToFile
+        ? 'Project saved to the selected file.'
+        : 'Export sent to your browser’s downloads.';
 }
 
 function editSelected(field, value) {
@@ -1424,7 +1472,7 @@ $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 const projectExportDialog = $('project-export-dialog');
 $('export-project').addEventListener('click', () => projectExportDialog.showModal());
 $('cancel-project-export').addEventListener('click', () => projectExportDialog.close());
-for (const format of ['pdf', 'pptx']) {
+for (const format of ['pdf', 'pptx', 'scr']) {
     $('export-project-' + format).addEventListener('click', () => {
         projectExportDialog.close();
         workspaceAction(() => exportProject(format));

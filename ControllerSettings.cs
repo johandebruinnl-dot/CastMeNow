@@ -1,19 +1,19 @@
-using System.Net;
-using System.Net.Sockets;
+using CastMeNow;
 
 internal sealed class ControllerSettings
 {
     private readonly object gate = new();
     private readonly string stateFile;
-    private ControllerAddressEdit state;
+    private ControllerSettingsState state;
 
     public ControllerSettings(string dataDirectory)
     {
         stateFile = Path.Combine(dataDirectory, "controller-settings.json");
-        state = File.Exists(stateFile) ? JsonStateFile.Read<ControllerAddressEdit>(stateFile) : new(null);
+        state = File.Exists(stateFile) ? JsonStateFile.Read<ControllerSettingsState>(stateFile) : new(null);
+        state = state with { DefaultLanguage = SupportedLanguage(state.DefaultLanguage) ?? "en" };
     }
 
-    public ControllerAddressEdit Read()
+    public ControllerSettingsState Read()
     {
         lock (gate)
         {
@@ -21,53 +21,40 @@ internal sealed class ControllerSettings
         }
     }
 
-    public ControllerAddressEdit Update(ControllerAddressEdit edit, HttpRequest request)
+    public ControllerSettingsState Update(ControllerAddressEdit edit, HttpRequest request)
     {
-        var updated = new ControllerAddressEdit(NormalizeAddress(edit.Address, request));
+        var address = ControllerAddress.Normalize(edit.Address, request.Scheme, request.Host.Port);
         lock (gate)
         {
-            JsonStateFile.Write(stateFile, updated);
-            state = updated;
-            return updated;
+            return Save(state with { Address = address });
         }
     }
 
-    private static string? NormalizeAddress(string? address, HttpRequest request)
+    public ControllerSettingsState UpdateLanguage(ControllerLanguageEdit edit)
     {
-        var input = address?.Trim();
-        if (string.IsNullOrEmpty(input)) return null;
-
-        if (IPAddress.TryParse(input, out var ip) && ip.AddressFamily == AddressFamily.InterNetworkV6
-            && !input.StartsWith('['))
+        var language = SupportedLanguage(edit.DefaultLanguage)
+            ?? throw new ArgumentException("Choose English or Dutch as the default player language.");
+        lock (gate)
         {
-            input = $"[{input}]";
+            return Save(state with { DefaultLanguage = language });
         }
-
-        var hasScheme = input.Contains("://", StringComparison.Ordinal);
-        var url = hasScheme ? input : $"{request.Scheme}://{input}";
-        var authority = url[(url.IndexOf("://", StringComparison.Ordinal) + 3)..].TrimEnd('/');
-        if (input.Length > 300 || input.Any(char.IsWhiteSpace) || authority.EndsWith(':')
-            || authority.IndexOfAny(['/', '\\', '@', '?', '#', '%']) >= 0
-            || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            || uri.Scheme is not ("http" or "https") || uri.Port == 0 || !IsControllerHost(uri))
-        {
-            throw new ArgumentException("Enter a fully qualified DNS name, an IP address, or an HTTP(S) address without a path.");
-        }
-
-        var port = !hasScheme && HostString.FromUriComponent(authority).Port is null
-            ? request.Host.Port ?? -1
-            : uri.Port;
-        return new UriBuilder(uri.Scheme, uri.IdnHost, port).Uri.GetLeftPart(UriPartial.Authority);
     }
 
-    private static bool IsControllerHost(Uri address)
+    private static string? SupportedLanguage(string? language) => language?.Trim().ToLowerInvariant() switch
     {
-        if (address.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6) return true;
-        var labels = address.IdnHost.TrimEnd('.').Split('.');
-        return address.HostNameType == UriHostNameType.Dns && labels.Length >= 2 && labels.All(label =>
-            label.Length is > 0 and <= 63 && label[0] != '-' && label[^1] != '-'
-            && label.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'));
+        "en" => "en",
+        "nl" => "nl",
+        _ => null
+    };
+
+    private ControllerSettingsState Save(ControllerSettingsState updated)
+    {
+        JsonStateFile.Write(stateFile, updated);
+        state = updated;
+        return updated;
     }
 }
 
+internal sealed record ControllerSettingsState(string? Address, string DefaultLanguage = "en");
 internal sealed record ControllerAddressEdit(string? Address);
+internal sealed record ControllerLanguageEdit(string? DefaultLanguage);

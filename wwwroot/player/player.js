@@ -1,6 +1,7 @@
 const stage = document.querySelector('.stage');
 const waiting = document.querySelector('#waiting');
 const isMyTv = /^\/mytv\/?$/i.test(window.location.pathname);
+const isOffline = window.location.hostname === 'castmenow-screensaver.test';
 const playerApi = isMyTv ? '/api/player/mytv' : '/api/player';
 const myTv = document.querySelector('#my-tv');
 const myTvCode = document.querySelector('#my-tv-code');
@@ -158,8 +159,10 @@ function playerFormats(language) {
   };
 }
 
-function setPlayerLanguage(country) {
-  const nextLanguage = typeof country === 'string' && country.toUpperCase() === 'NL' ? 'nl' : 'en';
+function setPlayerLanguage(country, defaultLanguage) {
+  const hasCountry = typeof country === 'string' && country.length > 0;
+  const dutch = hasCountry ? country.toUpperCase() === 'NL' : defaultLanguage === 'nl';
+  const nextLanguage = dutch ? 'nl' : 'en';
   if (nextLanguage === language) return false;
 
   language = nextLanguage;
@@ -588,7 +591,8 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const response = await fetch(`${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true`, { signal: timeoutSignal(8000) });
+    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true`;
+    const response = await fetch(loopPath, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {
         window.location.reload();
@@ -603,7 +607,7 @@ async function checkForUpdate() {
     if (!response.ok) throw new Error('The controller is unavailable.');
 
     const loop = await response.json();
-    const languageChanged = setPlayerLanguage(loop.country);
+    const languageChanged = setPlayerLanguage(loop.country, loop.defaultLanguage);
     stage.dataset.rotation = loop.rotationDegrees === 90 ? 90 : 0;
     const revision = loop.locationRevision ?? 0;
     if (languageChanged || revision !== locationRevision) {
@@ -618,6 +622,8 @@ async function checkForUpdate() {
       activeItems = items;
     } else if (languageChanged) {
       document.title = playerTitle(loop);
+      const kind = slides[slideIndex]?.kind;
+      if (kind === 'birthday' || kind === 'event' || kind === 'employee') showSlide(slideIndex);
     }
   } catch {
     if (activeVersion === undefined) waiting.textContent = copy.waiting;
@@ -625,7 +631,7 @@ async function checkForUpdate() {
 
   if (!localInfo.hidden) updateLocalInfo(localInfo.dataset.kind);
 
-  if (activeVersion !== undefined) {
+  if (activeVersion !== undefined && !isOffline) {
     try {
       await fetch(`${playerApi}/check-in`, {
         method: 'POST',

@@ -43,7 +43,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.7.0">v1.7.0</span>
+                    <span class="controller-version" aria-label="Controller version 1.8.0">v1.8.0</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
@@ -388,6 +388,7 @@
                 <p class="hint">Extract the portable bundle and follow its included guide.</p>
                 <div class="inline-actions">
                     <a class="button secondary" href="/api/controller/agent-downloads/linux-x64" data-controller-path="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
+                    <a class="button secondary" href="/api/controller/agent-downloads/linux-arm64" data-controller-path="/api/controller/agent-downloads/linux-arm64" download>Linux ARM64 (TAR.GZ)</a>
                 </div>
             </section>
         </div>
@@ -397,7 +398,7 @@
         <header class="page-heading">
             <div class="heading-copy">
                 <h1 id="settings-heading">Settings</h1>
-                <p>Manage media storage, configuration backups, and the controller connection.</p>
+                <p>Manage media storage, configuration backups, the controller connection, and the default player language.</p>
             </div>
         </header>
         <div class="settings-grid">
@@ -443,6 +444,23 @@
                     </fieldset>
                     <p id="controller-address-feedback" class="feedback" role="status"></p>
                     <p id="controller-address-error" class="error" role="alert"></p>
+                </form>
+            </section>
+
+            <section class="panel settings-panel" aria-labelledby="controller-language-heading">
+                <h2 id="controller-language-heading">Player language</h2>
+                <form id="controller-language-form">
+                    <fieldset id="controller-language-fields" disabled>
+                        <label for="controller-language">Default player language</label>
+                        <p id="controller-language-hint" class="hint">Used for player labels, dates, and local information when a player has no country set. A player’s own country takes precedence.</p>
+                        <select id="controller-language" aria-describedby="controller-language-hint">
+                            <option value="en">English</option>
+                            <option value="nl">Nederlands</option>
+                        </select>
+                        <button class="button secondary" type="submit">Save player language</button>
+                    </fieldset>
+                    <p id="controller-language-feedback" class="feedback" role="status"></p>
+                    <p id="controller-language-error" class="error" role="alert"></p>
                 </form>
             </section>
 
@@ -494,11 +512,12 @@
     <dialog id="project-export-dialog" aria-labelledby="project-export-heading">
         <div class="dialog-body">
             <h2 id="project-export-heading">Export project</h2>
-            <p class="hint">Save the current draft in slide order. Videos become still frames. Traffic and weather depend on each player’s location, so the export shows the setup slide for each feed.</p>
+            <p class="hint">Save the current draft in slide order. PDF and PowerPoint use still frames. A Windows screen saver plays videos and animations. Traffic and weather show setup slides in all formats.</p>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-project-export" type="button" autofocus>Cancel</button>
                 <button class="button secondary" id="export-project-pdf" type="button">Export to PDF</button>
-                <button class="button primary" id="export-project-pptx" type="button">Export to PowerPoint</button>
+                <button class="button secondary" id="export-project-pptx" type="button">Export to PowerPoint</button>
+                <button class="button primary" id="export-project-scr" type="button">Export to Windows screen saver</button>
             </div>
         </div>
     </dialog>

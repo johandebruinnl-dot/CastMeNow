@@ -23,6 +23,7 @@ New-Item -ItemType Directory -Path $staging | Out-Null
 try {
     $controller = Join-Path $staging 'controller'
     $launcher = Join-Path $staging 'launcher'
+    $screenSaver = Join-Path $staging 'screensaver'
     $package = Join-Path $staging 'controller.zip'
     $bundle = @(
         '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
@@ -30,7 +31,10 @@ try {
         '-p:EnableCompressionInSingleFile=true', "-p:Version=$version"
     )
 
-    & (Join-Path $PSScriptRoot '..\ControllerService\Publish-ControllerService.ps1') -DotNet $DotNet -OutputDirectory $controller
+    & $DotNet publish (Join-Path $PSScriptRoot '..\ScreenSaver\CastMeNow.ScreenSaver.csproj') @bundle -o $screenSaver
+    if ($LASTEXITCODE -ne 0) { throw 'Cast Me Now screen saver publish failed.' }
+    $screenSaverTemplate = Join-Path $screenSaver 'CastMeNow.ScreenSaver.scr'
+    & (Join-Path $PSScriptRoot '..\ControllerService\Publish-ControllerService.ps1') -DotNet $DotNet -OutputDirectory $controller -OmitInstallScript -ScreenSaverTemplate $screenSaverTemplate
     & $DotNet publish (Join-Path $PSScriptRoot 'Launcher\CastMeNow.Launcher.csproj') @bundle -p:PublishTrimmed=true -o $launcher
     if ($LASTEXITCODE -ne 0) { throw 'Cast Me Now launcher publish failed.' }
     Copy-Item -LiteralPath (Join-Path $launcher 'CastMeNow.Launcher.exe') -Destination $controller

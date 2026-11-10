@@ -6,7 +6,6 @@ using System.Security.Principal;
 internal static class WindowsApp
 {
     private const int ErrorCancelled = 1223;
-    private const string EditorUrlPrefix = "CASTMENOW_EDITOR_URL=";
     private const string AppTitle = "Cast Me Now";
 
     internal static bool IsAdministrator()
@@ -46,48 +45,6 @@ internal static class WindowsApp
         {
             return null;
         }
-    }
-
-    internal static async Task<Uri> RunServiceScriptAsync(string script, IEnumerable<string> arguments)
-    {
-        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        var start = new ProcessStartInfo(powershell)
-        {
-            WorkingDirectory = Path.GetDirectoryName(script)!,
-            CreateNoWindow = true,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true
-        };
-        foreach (var argument in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script })
-        {
-            start.ArgumentList.Add(argument);
-        }
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Windows PowerShell could not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var errors = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        var stdout = await output;
-        var stderr = await errors;
-        if (process.ExitCode != 0)
-        {
-            var details = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-            if (string.IsNullOrWhiteSpace(details))
-            {
-                details = $"Windows PowerShell exited with code {process.ExitCode}.";
-            }
-            throw new InvalidOperationException(details.Trim());
-        }
-
-        var result = stdout.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .LastOrDefault(line => line.StartsWith(EditorUrlPrefix, StringComparison.Ordinal));
-        return result is null
-            ? throw new InvalidOperationException("Setup did not receive the controller address from Windows.")
-            : ReadEditorUrl(result[EditorUrlPrefix.Length..]);
     }
 
     internal static Uri ReadEditorUrl(string? url)

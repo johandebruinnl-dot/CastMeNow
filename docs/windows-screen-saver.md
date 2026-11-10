@@ -1,5 +1,11 @@
 # Windows screen saver
 
+To make an offline screen saver from a project, open it in the controller and choose **Export project → Export to Windows screen saver**. The `.scr` contains the draft’s slide order, videos, and images. It plays with the Microsoft Edge WebView2 runtime on Windows x64. Weather and traffic show their setup slides because the file runs independently of the controller.
+
+To preview it, right-click the exported file in File Explorer and choose **Test**. To use it as your screen saver, right-click it and choose **Install**, then set the wait time in Windows Screen Saver Settings.
+
+## Controller-connected screen saver
+
 The Cast Me Now screen saver plays the published loop in a muted, full-screen browser view on the primary monitor. Additional monitors go black. It uses the controller's `/player/` page and needs network access to the same endpoints as a browser player. If it cannot open the player, it displays a waiting message and retries.
 
 ## Build the Windows x64 pilot

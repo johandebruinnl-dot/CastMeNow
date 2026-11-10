@@ -6,6 +6,7 @@
     const formats = {
         pdf: { description: 'PDF document', mime: 'application/pdf' },
         pptx: { description: 'PowerPoint presentation', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+        scr: { description: 'Windows screen saver', mime: 'application/octet-stream' },
     };
 
     function metadataText(value) {
@@ -20,7 +21,7 @@
 
     async function pick(format, projectName) {
         const type = formats[format];
-        if (!type) throw new Error('Choose PDF or PowerPoint for the project export.');
+        if (!type) throw new Error('Choose a project export format.');
         if (typeof window.showSaveFilePicker !== 'function') return undefined;
         try {
             return await window.showSaveFilePicker({
@@ -30,9 +31,36 @@
             });
         } catch (error) {
             if (error.name === 'AbortError') return null;
-            if (error.name === 'SecurityError' || error.name === 'NotAllowedError') return undefined;
+            if (error.name === 'SecurityError' || error.name === 'NotAllowedError'
+                || (format === 'scr' && error.name === 'TypeError')) return undefined;
             throw error;
         }
+    }
+
+    async function saveScreenSaver(projectName, response, destination) {
+        if (destination) {
+            let file;
+            try {
+                file = await destination.createWritable();
+            } catch (error) {
+                if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
+            }
+            if (file) {
+                if (response.body) await response.body.pipeTo(file);
+                else await file.close();
+                return true;
+            }
+        }
+
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(await response.blob());
+        link.href = url;
+        link.download = downloadName(metadataText(projectName), 'scr');
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        return false;
     }
 
     async function writeFile(destination, blob) {
@@ -87,5 +115,5 @@
         else await pptx.writeFile({ fileName });
     }
 
-    window.projectExportFiles = { pick, save };
+    window.projectExportFiles = { pick, save, saveScreenSaver };
 })();

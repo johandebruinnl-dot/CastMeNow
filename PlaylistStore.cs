@@ -85,14 +85,15 @@ internal sealed partial class PlaylistStore
     }
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
-        bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null)
+        bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null, string defaultLanguage = "en")
     {
         lock (gate)
         {
             var scoped = PublicationForDevice(deviceId);
             var active = scoped?.Publication ?? Projects.Active;
             var version = scoped?.Version ?? state.Published.Version;
-            var dutch = country == "NL";
+            var dutch = string.IsNullOrEmpty(country) ? defaultLanguage == "nl"
+                : string.Equals(country, "NL", StringComparison.OrdinalIgnoreCase);
             if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
                 || (!eventEmployeeSlides && item.Kind is ("event" or "employee"))))
             {
@@ -120,7 +121,7 @@ internal sealed partial class PlaylistStore
             }
 
             return new { Version = version, Content = content, Items = items, RotationDegrees = rotationDegrees,
-                LocationRevision = locationRevision, Country = country };
+                LocationRevision = locationRevision, Country = country, DefaultLanguage = defaultLanguage };
         }
     }
 

@@ -6,10 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>../app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>
+    <DefineConstants>$(DefineConstants);CASTMENOW_LAUNCHER</DefineConstants>
     <Product>Cast Me Now</Product>
     <Description>Open Cast Me Now</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../WindowsApp.cs" Link="WindowsApp.cs" />
+    <Compile Include="../WindowsControllerService.cs" Link="WindowsControllerService.cs" />
   </ItemGroup>
 </Project>
