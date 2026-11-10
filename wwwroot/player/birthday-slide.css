@@ -1,0 +1,191 @@
+#birthday,
+.birthday-slide {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.birthday-slide {
+    container-type: size;
+    color: #fff;
+    background: linear-gradient(120deg, #0a1a34, #123459);
+}
+
+.birthday-slide:not([data-template]) .birthday-background {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.37);
+}
+
+.birthday-content {
+    position: absolute;
+    z-index: 2;
+    inset: 7% 7%;
+    font-size: 2.9vmin;
+    font-size: min(2cqw, 3.55cqh);
+}
+
+.birthday-slide[data-template="eltra"] .birthday-content {
+    top: 19%;
+}
+
+.birthday-slide[data-template="vanwees"] .birthday-content {
+    inset: 27% 8% 13% 35.6%;
+    color: #522a44;
+    font-size: min(1.64cqw, 2.9cqh);
+}
+
+.birthday-label {
+    margin: 0 0 0.38em;
+    font-size: 0.68em;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.birthday-title {
+    margin: 0 0 0.48em;
+    font-size: 1.75em;
+    line-height: 1.07;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.birthday-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.32em 0.7em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.birthday-list-single {
+    grid-template-columns: minmax(0, 0.65fr);
+}
+
+.birthday-list-dense {
+    font-size: 0.88em;
+    row-gap: 0.2em;
+}
+
+.birthday-list li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.45em;
+    padding: 0.25em 0.5em;
+    border-radius: 0.2em;
+    background: rgba(8, 25, 55, 0.8);
+    font-size: calc(0.76em * var(--birthday-text-scale, 1));
+    line-height: 1.15;
+}
+
+.birthday-list-dense li { padding-block: 0.17em; }
+
+.birthday-slide[data-birthday-centered] .birthday-label,
+.birthday-slide[data-birthday-centered] .birthday-title,
+.birthday-slide[data-birthday-centered] .birthday-name,
+.birthday-slide[data-birthday-centered] .birthday-empty {
+    text-align: center;
+}
+
+.birthday-slide[data-birthday-centered] .birthday-list-single {
+    grid-template-columns: minmax(0, 1fr);
+    width: 68%;
+    margin-inline: auto;
+}
+
+.birthday-slide[data-template="vanwees"] .birthday-list li {
+    background: #f1f1ec;
+}
+
+.birthday-slide .birthday-list .birthday-today {
+    background: var(--birthday-accent);
+    color: var(--birthday-accent-foreground);
+}
+
+.birthday-name {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.birthday-date,
+.birthday-today-label {
+    flex: none;
+    white-space: nowrap;
+}
+
+.birthday-today-label {
+    font-size: 0.65em;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.birthday-empty {
+    margin: 0;
+    font-size: 0.86em;
+}
+
+.birthday-confetti {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.birthday-confetti i {
+    position: absolute;
+    top: -5%;
+    left: var(--confetti-x);
+    width: 0.7%;
+    height: 1.7%;
+    background: var(--birthday-accent);
+    animation: birthday-confetti-drop 2.6s var(--confetti-delay) ease-in both;
+}
+
+.birthday-confetti i:nth-child(4n + 1) { background: #ffcf5e; }
+.birthday-confetti i:nth-child(4n + 2) { background: #65d9e8; }
+.birthday-confetti i:nth-child(4n + 3) { background: #f78bc2; }
+
+@keyframes birthday-confetti-drop {
+    0% { transform: translateY(0) rotate(0); opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translateY(6800%) rotate(var(--confetti-spin)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .birthday-confetti { display: none; }
+}
+
+.announcement-screen[data-title-position] .announcement-copy,
+.announcement[data-title-position]:not([data-template]) .announcement-content,
+.announcement-template[data-template][data-title-position] .announcement-template-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: var(--announcement-vertical);
+    align-items: var(--announcement-horizontal);
+    text-align: var(--announcement-text-align);
+}
+
+.announcement-screen[data-title-position] .announcement-copy,
+.announcement[data-title-position]:not([data-template]) .announcement-content {
+    height: 100%;
+}
+
+.announcement-template[data-template="eltra"][data-title-position] .announcement-template-copy {
+    width: 100%;
+}
+
+.announcement-template[data-template="vanwees"][data-title-position] .announcement-template-copy {
+    inset: calc(var(--vanwees-content-start) + 3%) 9% 13% 35.6%;
+}
+
+.announcement-template[data-template][data-title-position] .announcement-template-title {
+    align-self: auto;
+}

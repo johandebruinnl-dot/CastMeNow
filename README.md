@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.3.0 and the player agent source is version 1.2.4.
+The controller source is version 1.4.2 and the player agent source is version 1.2.7.
 
 ## Run on Windows
 
@@ -16,10 +16,16 @@ dotnet run --no-launch-profile
 
 1. Open [the controller](http://127.0.0.1:5080/). Select an existing project or choose **New** under **Projects**.
 2. Use **Add media** to preview a file and choose where it goes in the loop. Photos can be PNG, JPEG, GIF, or WebP up to 5 MiB. MP4 clips up to 100 MiB play to the end.
-3. Use **Add announcement** and choose **Classic**, **Eltra**, or **Van Wees**. The branded layouts include the company logos. Edit the title, message, and timing in **Slide settings** and optionally add an image. Change **Announcement template** later to keep the same content in a different layout. Use **Move up** and **Move down** to adjust the order.
+3. Use **Add announcement** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
 
-Refresh a browser player after upgrading the controller to load the new announcement styles. Installed players need agent 1.2.4 or newer to render the branded layouts. Older agents play the announcement using the classic layout.
+On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, centering, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti animation.
+
+**Eltra Welcome** adds an editable opener to the start of the project. The default background is a muted motion loop with Eltra's circuit artwork.
+
+Press Enter in the announcement title to add a line break. **Hide the Announcement label** hides the label and its accent rule for that slide.
+
+Refresh a browser player after upgrading the controller to load the new controls and layouts. Installed players need agent 1.2.5 or newer for animated birthdays and custom text placement. Older players receive birthdays as text announcements.
 
 ## Open the player on the mini PC
 

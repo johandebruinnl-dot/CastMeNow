@@ -86,8 +86,7 @@ internal sealed class PlaybackCache
 
         if (previous is not null && playlist.Version == previous.Source.Version)
         {
-            var itemsChanged = !(playlist.Items ?? []).SequenceEqual(previous.Source.Items ?? [])
-                || (playlist.Items is null) != (previous.Source.Items is null) || playlist.Content != previous.Source.Content;
+            var itemsChanged = !SameItems(playlist.Items, previous.Source.Items) || playlist.Content != previous.Source.Content;
             if (!itemsChanged || PlaylistAssets(playlist).All(asset => asset.Url is not null && previous.Assets.ContainsKey(asset.Url)))
             {
                 if (itemsChanged || playlist.RotationDegrees != previous.Source.RotationDegrees.GetValueOrDefault()
@@ -163,6 +162,7 @@ internal sealed class PlaybackCache
             switch (item.Kind)
             {
                 case "announcement":
+                case "birthday":
                     if (item.BackgroundUrl is { } background) yield return (background, false);
                     break;
                 case "image":
@@ -178,6 +178,23 @@ internal sealed class PlaybackCache
                     throw new InvalidDataException("The playlist contains an unsupported item.");
             }
         }
+    }
+
+    private static bool SameItems(PlaylistItem[]? left, PlaylistItem[]? right)
+    {
+        if (left is null || right is null) return left == right;
+        if (left.Length != right.Length) return false;
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            var first = left[index];
+            var second = right[index];
+            if (first == second) continue;
+            if ((first with { Birthdays = null }) != (second with { Birthdays = null })
+                || !(first.Birthdays ?? []).SequenceEqual(second.Birthdays ?? [])) return false;
+        }
+
+        return true;
     }
 
     private async Task<string> Download(HttpClient client, string path, string directory, int index, bool video, CancellationToken cancellationToken)
@@ -262,6 +279,15 @@ internal sealed record Playlist(int Version, LoopContent? Content, PlaylistItem[
 internal sealed record LoopContent(string DisplayName, string Title, string Message, int DurationSeconds,
     bool PhotoFirst, string? ImageUrl, string ImageName, string? VideoUrl, string? VideoName);
 internal sealed record PlaylistItem(string Kind, string? Title, string? Message, int? Seconds, string? Url, string? Name,
-    string? BackgroundUrl, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null);
+    string? BackgroundUrl, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] BirthdayEntry[]? Birthdays = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayHighlightColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitlePosition = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? TitleScale = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MessageScale = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HideAnnouncementLabel = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BirthdayTextScale = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? BirthdayCentered = null);
+internal sealed record BirthdayEntry(string Name, string Date);
 internal sealed record CachedPlaylist(Guid Id, Uri Controller, Playlist Source, Dictionary<string, string> Assets);
 internal sealed record MediaAsset(string Path, string ContentType);

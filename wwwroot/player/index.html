@@ -6,6 +6,8 @@
   <title>Cast Me Now Player</title>
   <link rel="stylesheet" href="/player/player.css">
   <link rel="stylesheet" href="/player/announcement-templates.css">
+  <link rel="stylesheet" href="/player/birthday-slide.css">
+  <script src="/player/birthday-slide.js" defer></script>
   <script src="/player/player.js" defer></script>
 </head>
 <body>
@@ -19,6 +21,7 @@
       </div>
     </section>
     <section class="announcement" id="announcement" hidden>
+      <video class="announcement-template-image" id="announcement-motion" muted loop playsinline preload="none" hidden></video>
       <img class="announcement-background announcement-template-image" id="announcement-background" alt="" hidden>
       <div class="announcement-content announcement-template-copy">
         <p class="eyebrow announcement-template-label" id="announcement-label">Announcement</p>
@@ -27,6 +30,7 @@
       </div>
       <img class="announcement-template-logo" id="announcement-logo" alt="" hidden>
     </section>
+    <div id="birthday" hidden></div>
     <section class="local-info" id="local-info" hidden>
       <div class="local-content">
         <p class="local-kicker" id="local-kicker"></p>

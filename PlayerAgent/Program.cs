@@ -92,8 +92,15 @@ app.MapGet("/", () => Results.Redirect("/player/"));
 app.MapGet("/player/", () => PlayerResource("index.html", "text/html; charset=utf-8"));
 app.MapGet("/player/player.css", () => PlayerResource("player.css", "text/css; charset=utf-8"));
 app.MapGet("/player/announcement-templates.css", () => PlayerResource("announcement-templates.css", "text/css; charset=utf-8"));
-app.MapGet("/player/brands/eltra.svg", () => PlayerResource("brands/eltra.svg", "image/svg+xml"));
-app.MapGet("/player/brands/vanwees.svg", () => PlayerResource("brands/vanwees.svg", "image/svg+xml"));
+app.MapGet("/player/birthday-slide.css", () => PlayerResource("birthday-slide.css", "text/css; charset=utf-8"));
+app.MapGet("/player/birthday-slide.js", () => PlayerResource("birthday-slide.js", "text/javascript; charset=utf-8"));
+app.MapGet("/player/brands/{name}", (string name) => name switch
+{
+    "eltra.svg" or "eltra-circuits.svg" or "vanwees.svg" => PlayerResource($"brands/{name}", "image/svg+xml"),
+    "eltra-hero.jpg" or "vanwees-hero.jpg" => PlayerResource($"brands/{name}", "image/jpeg"),
+    "eltra-motion.mp4" => PlayerResource($"brands/{name}", "video/mp4", enableRangeProcessing: true),
+    _ => Results.NotFound()
+});
 app.MapGet("/player/player.js", () => PlayerResource("player.js", "text/javascript; charset=utf-8"));
 app.MapGet("/api/player/loop", () => cache.LocalPlaylist() is { } loop
     ? Results.Ok(loop)
@@ -122,8 +129,8 @@ if (readyToken is { } token)
 await app.WaitForShutdownAsync();
 return 0;
 
-static IResult PlayerResource(string name, string contentType) => Results.Stream(
-    typeof(PlaybackCache).Assembly.GetManifestResourceStream($"Player/{name}")!, contentType);
+static IResult PlayerResource(string name, string contentType, bool enableRangeProcessing = false) => Results.Stream(
+    typeof(PlaybackCache).Assembly.GetManifestResourceStream($"Player/{name}")!, contentType, enableRangeProcessing: enableRangeProcessing);
 
 static Uri? ParseController(string? address) =>
     Uri.TryCreate(address, UriKind.Absolute, out var controller)

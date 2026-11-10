@@ -51,7 +51,9 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = Video.MaxBytes;
     options.ValueLengthLimit = 8 * 1024 * 1024;
 });
-var store = new PlaylistStore(dataDirectory);
+var app = builder.Build();
+var mediaStorage = new MediaStorageSettings(dataDirectory, app.Environment.WebRootPath);
+var store = new PlaylistStore(dataDirectory, mediaStorage.Open(app.Logger));
 var devices = new DeviceRegistry(dataDirectory);
 var controllerSettings = new ControllerSettings(dataDirectory);
 var feedConfiguration = new ConfigurationBuilder()
@@ -60,7 +62,6 @@ var feedConfiguration = new ConfigurationBuilder()
     .AddConfiguration(builder.Configuration)
     .Build();
 var feeds = new LocalizedFeeds(feedConfiguration, dataDirectory);
-var app = builder.Build();
 
 app.Use(async (context, next) =>
 {
@@ -98,7 +99,42 @@ app.Use(async (context, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+IResult EditorPage() => Results.File(Path.Combine(app.Environment.WebRootPath, "index.html"), "text/html; charset=utf-8");
+app.MapGet("/players", EditorPage);
+app.MapGet("/downloads", EditorPage);
+app.MapGet("/settings", EditorPage);
 app.MapGet("/api/controller", () => GetControllerView(store.GetControllerState()));
+app.MapGet("/api/controller/media-storage", () => mediaStorage.Read());
+app.MapPut("/api/controller/media-storage", (HttpContext context, MediaStorageEdit edit) =>
+{
+    if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    return Handle(() =>
+    {
+        try
+        {
+            return Results.Ok(mediaStorage.Schedule(edit.Path));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            app.Logger.LogWarning(exception, "Could not schedule the media storage change.");
+            return Results.BadRequest(new { error = "Choose a local media folder the controller can write to." });
+        }
+    });
+});
+app.MapGet("/api/controller/backup", (HttpContext context) =>
+{
+    if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    try
+    {
+        var archive = ControllerBackup.Create(dataDirectory, store, mediaStorage);
+        return Results.File(archive, "application/zip", $"castmenow-config-{DateTime.UtcNow:yyyy-MM-dd}.zip");
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+        app.Logger.LogError(exception, "Could not create the controller configuration backup.");
+        return Results.Json(new { error = "The controller could not create the configuration backup." }, statusCode: StatusCodes.Status500InternalServerError);
+    }
+});
 app.MapGet("/api/controller/service", () => new { canShutDown = canShutDown && !File.Exists(pauseFile) });
 app.MapPost("/api/controller/shutdown", (HttpContext context) =>
 {
@@ -168,11 +204,11 @@ projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
 
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
-app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides) =>
+app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides) =>
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
-        device?.Country);
+        device?.Country, birthdaySlides: birthdaySlides == true);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -200,8 +236,8 @@ app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval appr
 
 var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
-tvPlayer.MapGet("/loop", (HttpContext context) => tvPairing.FindDevice(context.Request) is { } tv
-    ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country))
+tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides) => tvPairing.FindDevice(context.Request) is { } tv
+    ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country, birthdaySlides: birthdaySlides == true))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv

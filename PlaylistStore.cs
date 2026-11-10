@@ -8,11 +8,11 @@ internal sealed partial class PlaylistStore
     private SavedState state;
     private PlayerStatus? player;
 
-    public PlaylistStore(string dataDirectory)
+    public PlaylistStore(string dataDirectory, string mediaDirectory)
     {
         Directory.CreateDirectory(dataDirectory);
         stateFile = Path.Combine(dataDirectory, "playlist.json");
-        mediaDirectory = Path.Combine(dataDirectory, "media");
+        this.mediaDirectory = mediaDirectory;
         if (File.Exists(stateFile))
         {
             state = JsonStateFile.Read<SavedState>(stateFile);
@@ -36,6 +36,19 @@ internal sealed partial class PlaylistStore
         lock (gate)
         {
             return ControllerSnapshot();
+        }
+    }
+
+    public SavedState BackupState()
+    {
+        lock (gate)
+        {
+            // Legacy loops can store image bytes inline. The configuration backup keeps only state and media references.
+            return state with
+            {
+                Draft = state.Draft with { Photo = null },
+                Published = state.Published with { Content = state.Published.Content with { Photo = null } }
+            };
         }
     }
 
@@ -71,12 +84,20 @@ internal sealed partial class PlaylistStore
         }
     }
 
-    public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null)
+    public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
+        bool birthdaySlides = false)
     {
         lock (gate)
         {
             var active = Projects.Active;
             var dutch = country == "NL";
+            if (active is not null && !birthdaySlides && active.Items.Any(item => item.Kind == "birthday"))
+            {
+                active = active with
+                {
+                    Items = active.Items.Select(item => item.Kind == "birthday" ? BirthdayFallback(item, dutch) : item).ToArray()
+                };
+            }
             var content = active is null ? View(state.Published.Content, "/api/player") : CompatibilityView(active, dutch);
             var items = active?.Items ?? LegacyPlayback(content);
             if (!localSlides)
@@ -94,6 +115,16 @@ internal sealed partial class PlaylistStore
                 LocationRevision = locationRevision, Country = country };
         }
     }
+
+    private static PlaybackItem BirthdayFallback(PlaybackItem item, bool dutch) => item with
+    {
+        Kind = "announcement",
+        Title = string.IsNullOrEmpty(item.Title) ? (dutch ? "Verjaardagen" : "Birthdays") : item.Title,
+        Message = dutch ? "Werk de speler bij om de verjaardagen van deze maand te tonen."
+            : "Update this player to show this month's birthdays.",
+        Birthdays = null,
+        BirthdayHighlightColor = null
+    };
 
     public (bool Weather, bool Traffic) GetPublishedLocalSlides()
     {

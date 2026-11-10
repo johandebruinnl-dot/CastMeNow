@@ -6,32 +6,35 @@
     <title>Cast Me Now · Controller</title>
     <link rel="stylesheet" href="/controller.css">
     <link rel="stylesheet" href="/player/announcement-templates.css">
+    <link rel="stylesheet" href="/player/birthday-slide.css">
+    <script src="/player/birthday-slide.js" defer></script>
     <script src="/controller.js" defer></script>
 </head>
 <body>
     <header class="masthead" id="controller-header">
         <div class="masthead-content">
-            <a class="wordmark" href="#projects" aria-label="Cast Me Now projects">
+            <a class="wordmark" href="/" aria-label="Cast Me Now projects">
                 <span class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M9 20h6m-3-3.5V20m-2-12 4.5 2.5-4.5 2.5z"/></svg>
                 </span>
                 Cast Me Now
             </a>
             <nav class="top-nav" aria-label="Controller sections">
-                <a href="#projects">Projects</a>
-                <a href="#registered-players">Players &amp; downloads</a>
-                <a href="#controller-settings">Settings</a>
+                <a href="/">Projects</a>
+                <a href="/players">Registered Players</a>
+                <a href="/downloads">Player Downloads</a>
+                <a href="/settings">Settings</a>
             </nav>
             <a class="button masthead-button" href="/player/" data-controller-path="/player/" target="_blank" rel="noopener">Open TV player <span aria-hidden="true">↗</span></a>
         </div>
     </header>
 
-    <main id="projects">
+    <main id="projects" hidden>
         <section class="page-heading" aria-labelledby="controller-heading">
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.3.0">v1.3.0</span>
+                    <span class="controller-version" aria-label="Controller version 1.4.2">v1.4.2</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -117,10 +120,62 @@
                             <div id="announcement-fields">
                                 <label for="item-announcement-template">Announcement template</label>
                                 <select id="item-announcement-template"></select>
-                                <label for="item-title">Announcement title</label>
-                                <input id="item-title" type="text" maxlength="100" autocomplete="off">
-                                <label for="item-message">Announcement message</label>
-                                <textarea id="item-message" rows="3" maxlength="500"></textarea>
+                                <label for="item-title" id="item-title-label">Announcement title</label>
+                                <textarea id="item-title" rows="2" maxlength="100" autocomplete="off"></textarea>
+                                <div id="announcement-message-field">
+                                    <label for="item-message">Announcement message</label>
+                                    <textarea id="item-message" rows="3" maxlength="500"></textarea>
+                                    <label class="announcement-label-toggle">
+                                        <input id="hide-announcement-label" type="checkbox"> Hide the Announcement label
+                                    </label>
+                                    <label for="item-title-position">Title position</label>
+                                    <select id="item-title-position" aria-describedby="item-title-position-hint">
+                                        <option value="">Template default</option>
+                                        <optgroup label="Top">
+                                            <option value="top-left">Top left</option>
+                                            <option value="top-center">Top center</option>
+                                            <option value="top-right">Top right</option>
+                                        </optgroup>
+                                        <optgroup label="Middle">
+                                            <option value="middle-left">Middle left</option>
+                                            <option value="middle-center">Middle center</option>
+                                            <option value="middle-right">Middle right</option>
+                                        </optgroup>
+                                        <optgroup label="Bottom">
+                                            <option value="bottom-left">Bottom left</option>
+                                            <option value="bottom-center">Bottom center</option>
+                                            <option value="bottom-right">Bottom right</option>
+                                        </optgroup>
+                                    </select>
+                                    <p class="hint" id="item-title-position-hint">Moves the title and message together.</p>
+                                    <div class="announcement-size-fields">
+                                        <div>
+                                            <label for="item-title-scale">Title size (%)</label>
+                                            <input id="item-title-scale" type="number" min="50" max="175" step="1" value="100">
+                                        </div>
+                                        <div>
+                                            <label for="item-message-scale">Message size (%)</label>
+                                            <input id="item-message-scale" type="number" min="50" max="175" step="1" value="100">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="birthday-fields" hidden>
+                                <div class="announcement-size-fields">
+                                    <div>
+                                        <label for="birthday-highlight">Today’s highlight</label>
+                                        <input id="birthday-highlight" type="color" value="#dc4405">
+                                    </div>
+                                    <div>
+                                        <label for="birthday-text-scale">Text size (%)</label>
+                                        <input id="birthday-text-scale" type="number" min="50" max="175" step="1" value="100">
+                                    </div>
+                                </div>
+                                <label class="checkbox-field"><input id="birthday-centered" type="checkbox"> Center birthday content</label>
+                                <p class="field-heading" id="birthday-list-heading">Birthday list</p>
+                                <p class="hint birthday-hint">Enter month and day only. The slide shows birthdays for the current month.</p>
+                                <ol class="birthday-rows" id="birthday-rows" aria-labelledby="birthday-list-heading"></ol>
+                                <button class="button secondary compact" id="add-birthday-row" type="button">+ Add birthday</button>
                             </div>
                             <div id="duration-field">
                                 <label for="item-duration">Seconds on screen</label>
@@ -145,26 +200,24 @@
             </section>
         </div>
 
+    </main>
+
+    <main id="players-page" aria-labelledby="players-heading" hidden>
+        <header class="page-heading">
+            <div class="heading-copy">
+                <h1 id="players-heading">Registered Players</h1>
+                <p>Pair a TV and manage the settings of your connected displays.</p>
+            </div>
+        </header>
         <section class="panel device-panel" id="registered-players" aria-labelledby="devices-heading">
-            <h2 id="devices-heading">Registered players</h2>
+            <h2 id="devices-heading">Player settings</h2>
             <div class="inline-actions">
                 <button class="button secondary" id="pair-tv" type="button">Pair TV</button>
                 <a class="button quiet" id="mytv-link" href="/mytv" data-controller-path="/mytv" target="_blank" rel="noopener">Open My TV</a>
             </div>
             <p id="pair-tv-feedback" class="feedback" role="status"></p>
-            <div class="agent-setup">
-                <div>
-                    <h3>Download a player agent</h3>
-                    <p class="hint">On the display PC, open the Windows MSI to install, or extract a portable bundle and follow its included guide.</p>
-                </div>
-                <div class="agent-downloads" aria-label="Player agent packages">
-                    <a href="/player/setup/" data-controller-path="/player/setup/">Player setup</a>
-                    <a href="/api/controller/agent-downloads/windows-msi" data-controller-path="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
-                    <a href="/api/controller/agent-downloads/windows-x64" data-controller-path="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
-                    <a href="/api/controller/agent-downloads/linux-x64" data-controller-path="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
-                </div>
-            </div>
             <p id="device-empty" class="hint">Paired TVs and installed players appear here when they connect to this controller.</p>
+            <p id="players-load-error" class="error" role="alert"></p>
             <div id="device-details" hidden>
                 <label for="device-select">Player</label>
                 <select id="device-select"></select>
@@ -217,29 +270,102 @@
                 </div>
             </div>
         </section>
-        <section class="panel settings-panel" id="controller-settings" aria-labelledby="settings-heading">
-            <h2 id="settings-heading">Settings</h2>
-            <form id="controller-address-form">
-                <fieldset id="controller-address-fields" disabled>
-                    <label for="controller-address">Controller address</label>
-                    <p id="controller-address-hint" class="hint">Enter a DNS name, LAN IP, or full HTTP(S) address. Leave it blank to use the browser’s current address for player links.</p>
-                    <input id="controller-address" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="http://castmenow.example.com:5080" aria-describedby="controller-address-hint">
-                    <div class="inline-actions">
-                        <button class="button secondary" type="submit">Save controller address</button>
-                        <a class="button quiet" id="open-controller-address" href="/" data-controller-path="/" target="_blank" rel="noopener" hidden>Open editor at saved address <span aria-hidden="true">↗</span></a>
-                    </div>
-                </fieldset>
-                <p id="controller-address-feedback" class="feedback" role="status"></p>
-                <p id="controller-address-error" class="error" role="alert"></p>
-            </form>
-            <div id="controller-service" class="controller-service" hidden>
-                <h3>Controller service</h3>
+    </main>
+
+    <main id="downloads-page" aria-labelledby="downloads-heading" hidden>
+        <header class="page-heading">
+            <div class="heading-copy">
+                <h1 id="downloads-heading">Player Downloads</h1>
+                <p>Set up a Cast Me Now player on your display computer.</p>
+            </div>
+        </header>
+        <div class="settings-grid">
+            <section class="panel settings-panel" aria-labelledby="player-setup-heading">
+                <h2 id="player-setup-heading">Player setup</h2>
+                <p class="hint">Open the setup guide from your display computer for connection instructions.</p>
+                <div class="inline-actions">
+                    <a class="button secondary" href="/player/setup/" data-controller-path="/player/setup/">Open player setup</a>
+                </div>
+            </section>
+            <section class="panel settings-panel" aria-labelledby="windows-player-heading">
+                <h2 id="windows-player-heading">Windows x64</h2>
+                <p class="hint">Open the MSI to install, or extract the portable ZIP and follow its included guide.</p>
+                <div class="inline-actions">
+                    <a class="button secondary" href="/api/controller/agent-downloads/windows-msi" data-controller-path="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
+                    <a class="button secondary" href="/api/controller/agent-downloads/windows-x64" data-controller-path="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
+                </div>
+            </section>
+            <section class="panel settings-panel" aria-labelledby="linux-player-heading">
+                <h2 id="linux-player-heading">Linux x64</h2>
+                <p class="hint">Extract the portable bundle and follow its included guide.</p>
+                <div class="inline-actions">
+                    <a class="button secondary" href="/api/controller/agent-downloads/linux-x64" data-controller-path="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <main id="controller-settings" aria-labelledby="settings-heading" hidden>
+        <header class="page-heading">
+            <div class="heading-copy">
+                <h1 id="settings-heading">Settings</h1>
+                <p>Manage media storage, configuration backups, and the controller connection.</p>
+            </div>
+        </header>
+        <div class="settings-grid">
+            <section class="panel settings-panel" aria-labelledby="media-storage-heading">
+                <h2 id="media-storage-heading">Media storage</h2>
+                <dl class="settings-values">
+                    <dt>Current folder</dt><dd id="media-storage-current">Loading…</dd>
+                    <dt id="media-storage-pending-label" hidden>After restart</dt><dd id="media-storage-pending" hidden></dd>
+                </dl>
+                <form id="media-storage-form">
+                    <fieldset id="media-storage-fields" disabled>
+                        <label for="media-storage-path">Media storage folder</label>
+                        <p id="media-storage-hint" class="hint">Enter a folder on the controller computer. Leave it blank to use the default folder. Restart the controller to apply a change and copy existing media.</p>
+                        <input id="media-storage-path" type="text" autocomplete="off" spellcheck="false" placeholder="Use default folder" aria-describedby="media-storage-hint">
+                        <button class="button secondary" type="submit">Save media location</button>
+                    </fieldset>
+                    <p id="media-storage-feedback" class="feedback" role="status"></p>
+                    <p id="media-storage-error" class="error" role="alert"></p>
+                </form>
+            </section>
+
+            <section class="panel settings-panel" aria-labelledby="controller-backup-heading">
+                <h2 id="controller-backup-heading">Configuration backup</h2>
+                <p class="hint">Download a ZIP of your saved projects and controller settings. Media files stay in the media storage folder.</p>
+                <div class="inline-actions">
+                    <button class="button secondary" id="download-controller-backup" type="button">Download backup ZIP</button>
+                </div>
+                <p id="controller-backup-feedback" class="feedback" role="status"></p>
+                <p id="controller-backup-error" class="error" role="alert"></p>
+            </section>
+
+            <section class="panel settings-panel" aria-labelledby="controller-address-heading">
+                <h2 id="controller-address-heading">Controller address</h2>
+                <form id="controller-address-form">
+                    <fieldset id="controller-address-fields" disabled>
+                        <label for="controller-address">Address</label>
+                        <p id="controller-address-hint" class="hint">Enter a DNS name, LAN IP, or full HTTP(S) address. Leave it blank to use the browser’s current address for player links.</p>
+                        <input id="controller-address" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="http://castmenow.example.com:5080" aria-describedby="controller-address-hint">
+                        <div class="inline-actions">
+                            <button class="button secondary" type="submit">Save controller address</button>
+                            <a class="button quiet" id="open-controller-address" href="/" data-controller-path="/" target="_blank" rel="noopener" hidden>Open editor at saved address <span aria-hidden="true">↗</span></a>
+                        </div>
+                    </fieldset>
+                    <p id="controller-address-feedback" class="feedback" role="status"></p>
+                    <p id="controller-address-error" class="error" role="alert"></p>
+                </form>
+            </section>
+
+            <section id="controller-service" class="panel settings-panel" aria-labelledby="controller-service-heading" hidden>
+                <h2 id="controller-service-heading">Controller service</h2>
                 <p class="hint">Shut down the controller until you open Cast Me Now from Windows Start.</p>
                 <div class="inline-actions">
                     <button class="button danger" id="shutdown-controller" type="button">Shut down controller</button>
                 </div>
-            </div>
-        </section>
+            </section>
+        </div>
     </main>
 
     <main id="controller-stopped" hidden tabindex="-1" aria-labelledby="controller-stopped-heading">
@@ -293,7 +419,7 @@
     <dialog class="announcement-dialog" id="announcement-dialog" aria-labelledby="announcement-dialog-heading" aria-describedby="announcement-dialog-hint">
         <div class="dialog-body">
             <h2 id="announcement-dialog-heading">Choose an announcement template</h2>
-            <p id="announcement-dialog-hint" class="hint">Pick a layout, then add your own title, message, and optional image.</p>
+            <p id="announcement-dialog-hint" class="hint">Choose a layout for your announcement or add a monthly birthday slide.</p>
             <ul class="announcement-choices" id="announcement-choices"></ul>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-announcement" type="button">Cancel</button>

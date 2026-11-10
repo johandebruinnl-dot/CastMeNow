@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 
 internal static class Program
 {
@@ -8,6 +9,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--install-unattended", var requestPath])
+        {
+            return InstallUnattendedAsync(requestPath).GetAwaiter().GetResult();
+        }
+
         try
         {
             if (args is ["--install", var dataDirectory, var listenUrls])
@@ -27,6 +33,34 @@ internal static class Program
         catch (Exception error)
         {
             WindowsApp.ShowError(error);
+            return 1;
+        }
+    }
+
+    private static async Task<int> InstallUnattendedAsync(string requestPath)
+    {
+        string? logPath = null;
+        try
+        {
+            var requestFile = Path.GetFullPath(requestPath);
+            logPath = Path.ChangeExtension(requestFile, ".log");
+            await File.WriteAllTextAsync(logPath, "Reading the installation request." + Environment.NewLine);
+            using var request = JsonDocument.Parse(await File.ReadAllTextAsync(requestFile));
+            var dataDirectory = request.RootElement.TryGetProperty("dataDirectory", out var data) ? data.GetString() : null;
+            var listenUrls = request.RootElement.TryGetProperty("listenUrls", out var urls) ? urls.GetString() : null;
+            await File.AppendAllTextAsync(logPath, "Installing the controller service." + Environment.NewLine);
+            var editor = await InstallAsync(dataDirectory ?? "", listenUrls ?? "");
+            await File.AppendAllTextAsync(logPath, "CASTMENOW_EDITOR_URL=" + editor.AbsoluteUri + Environment.NewLine);
+            return 0;
+        }
+        catch (Exception error)
+        {
+            if (logPath is not null)
+            {
+                try { await File.AppendAllTextAsync(logPath, error.Message + Environment.NewLine); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
             return 1;
         }
     }

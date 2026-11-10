@@ -6,6 +6,9 @@ const newProjectDialog = $('project-dialog');
 const mediaDialog = $('media-dialog');
 const announcementDialog = $('announcement-dialog');
 const announcementTemplateInput = $('item-announcement-template');
+const birthdayRows = $('birthday-rows');
+const addBirthdayRow = $('add-birthday-row');
+const birthdayHighlightInput = $('birthday-highlight');
 const newProjectForm = $('new-project-form');
 const mediaForm = $('media-form');
 const previewScreen = $('preview-screen');
@@ -14,19 +17,29 @@ const addressInput = $('controller-address');
 const addressFields = $('controller-address-fields');
 const addressFeedback = $('controller-address-feedback');
 const addressError = $('controller-address-error');
+const mediaStorageInput = $('media-storage-path');
+const mediaStorageFields = $('media-storage-fields');
+const backupButton = $('download-controller-backup');
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const kindLabel = { announcement: 'Announcement', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
+const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
 const announcementTemplates = new Map([
     ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
-    ['eltra', { name: 'Eltra', description: 'Industrial blue, orange accents, and an optional image.' }],
-    ['vanwees', { name: 'Van Wees', description: 'White and plum, with a red rule and an optional image.' }],
+    ['eltra', { name: 'Eltra', description: 'White masthead, blue machinery hero, and orange circuit artwork.', previewTitle: 'Engineering update' }],
+    ['eltra-welcome', { name: 'Eltra Welcome', description: 'A muted video opener with an editable welcome headline.', previewTitle: 'Welcome to\nEltra Engineering', welcome: true }],
+    ['vanwees', { name: 'Van Wees', description: 'White masthead, plum heading, and a left-side machinery photo.', previewTitle: 'UD and Crossply Technology' }],
 ]);
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const imageAccept = 'image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp';
 const videoAccept = 'video/mp4,.mp4';
 const defaultDuration = 6;
 const localSlideDuration = 10;
+const birthdaySlideDuration = 12;
+const defaultBirthdayHighlight = '#dc4405';
+const birthdayRowLimit = 120;
+const birthdayMonthLimit = 18;
+const birthdayDaysPerMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const birthdayMonths = Array.from({ length: 12 }, (_, month) => new Date(2000, month, 1).toLocaleString('en', { month: 'short' }));
 
 let projects = [];
 let project = null;
@@ -43,6 +56,8 @@ let pendingMedia = null;
 let pendingObjectUrl = null;
 let savedControllerAddress = '';
 let savingControllerAddress = false;
+let savedMediaStoragePath = '';
+let savingMediaStorage = false;
 let shuttingDown = false;
 let deliveryTimer;
 
@@ -100,6 +115,9 @@ function itemName(item) {
     if (item.kind === 'announcement') {
         return item.title?.trim() || 'Untitled announcement';
     }
+    if (item.kind === 'birthday') {
+        return item.title?.trim() || 'Monthly birthdays';
+    }
     return assetFor(item.assetId)?.name || kindLabel[item.kind];
 }
 
@@ -107,8 +125,12 @@ function itemTiming(item) {
     return item.kind === 'video' ? 'Plays to end' : (item.seconds ?? slideDuration(item)) + ' sec';
 }
 
+function usesAnnouncementTemplate(item) {
+    return item?.kind === 'announcement' || item?.kind === 'birthday';
+}
+
 function announcementTemplateId(item) {
-    return item?.kind === 'announcement' && announcementTemplates.has(item.announcementTemplate)
+    return usesAnnouncementTemplate(item) && announcementTemplates.has(item.announcementTemplate)
         ? item.announcementTemplate : '';
 }
 
@@ -123,6 +145,7 @@ function isLocalSlide(kind) {
 }
 
 function slideDuration(item) {
+    if (item?.kind === 'birthday') return birthdaySlideDuration;
     return isLocalSlide(item?.kind) ? localSlideDuration : defaultDuration;
 }
 
@@ -200,7 +223,7 @@ function renderSequence() {
         icon.className = 'item-symbol';
         icon.dataset.kind = item.kind;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = { announcement: 'Aa', image: '▧', video: '▶', traffic: 'T', weather: 'W' }[item.kind];
+        icon.textContent = { announcement: 'Aa', birthday: 'BD', image: '▧', video: '▶', traffic: 'T', weather: 'W' }[item.kind];
         const image = item.kind === 'image' ? assetFor(item.assetId) : null;
         if (image) {
             const thumb = document.createElement('img');
@@ -238,18 +261,38 @@ function drawScreen(screen, item, asset, background) {
         screen.append(placeholder);
         return;
     }
+    if (item.kind === 'birthday') {
+        screen.append(birthdaySlides.create(item, {
+            templateId: announcementTemplateId(item),
+            backgroundUrl: background?.url,
+            language: 'en',
+            celebrate: screen === previewScreen,
+        }));
+        return;
+    }
     const localSlide = isLocalSlide(item.kind);
     if (item.kind === 'announcement' || localSlide) {
         const templateId = announcementTemplateId(item);
+        const welcome = templateId === 'eltra-welcome';
+        const brandId = welcome ? 'eltra' : templateId;
         const slide = document.createElement('div');
         slide.className = templateId ? 'announcement-template' : 'announcement-screen';
         if (templateId) {
-            slide.dataset.template = templateId;
+            slide.dataset.template = brandId;
             slide.toggleAttribute('data-dense', (item.title?.length || 0) > 60 || (item.message?.length || 0) > 240);
         }
-        if (background) {
+        const imageUrl = background?.url || (brandId ? '/player/brands/' + brandId + '-hero.jpg' : null);
+        if (welcome && !background && screen === previewScreen) {
+            const motion = document.createElement('video');
+            motion.className = 'announcement-template-image';
+            motion.muted = motion.defaultMuted = motion.loop = motion.autoplay = motion.playsInline = true;
+            motion.poster = imageUrl;
+            motion.addEventListener('playing', () => slide.toggleAttribute('data-welcome-motion', true), { once: true });
+            motion.src = '/player/brands/eltra-motion.mp4';
+            slide.append(motion);
+        } else if (imageUrl) {
             const image = document.createElement('img');
-            image.src = background.url;
+            image.src = imageUrl;
             image.alt = '';
             image.className = templateId ? 'announcement-template-image' : 'announcement-backdrop';
             slide.append(image);
@@ -266,6 +309,7 @@ function drawScreen(screen, item, asset, background) {
             message.className = 'announcement-template-message';
         }
         eyebrow.textContent = localSlide ? 'Local update' : 'Announcement';
+        eyebrow.hidden = !localSlide && (item.hideAnnouncementLabel ?? welcome);
         heading.textContent = localSlide ? kindLabel[item.kind] : (item.title || (item.message ? '' : 'Your announcement'));
         message.textContent = localSlide ? 'Uses the country and postal code saved for each player.' : (item.message || '');
         copy.append(eyebrow, heading, message);
@@ -273,10 +317,11 @@ function drawScreen(screen, item, asset, background) {
         if (templateId) {
             const logo = document.createElement('img');
             logo.className = 'announcement-template-logo';
-            logo.src = '/player/brands/' + templateId + '.svg';
-            logo.alt = announcementTemplates.get(templateId).name;
+            logo.src = '/player/brands/' + brandId + '.svg';
+            logo.alt = announcementTemplates.get(brandId).name;
             slide.append(logo);
         }
+        if (!localSlide) announcementLayout.apply(slide, item);
         screen.append(slide);
         return;
     }
@@ -312,20 +357,105 @@ function renderPreview(redraw = true) {
 
 function renderInspector() {
     const item = selectedItem();
-    const isAnnouncement = item?.kind === 'announcement';
+    const isBirthday = item?.kind === 'birthday';
+    const isTextSlide = usesAnnouncementTemplate(item);
     $('item-settings').hidden = !item;
-    $('announcement-fields').hidden = !isAnnouncement;
-    $('background-fields').hidden = !isAnnouncement;
+    $('announcement-fields').hidden = !isTextSlide;
+    $('announcement-message-field').hidden = isBirthday;
+    $('birthday-fields').hidden = !isBirthday;
+    $('background-fields').hidden = !isTextSlide;
     $('replace-fields').hidden = item?.kind !== 'image' && item?.kind !== 'video';
     $('duration-field').hidden = !item || item.kind === 'video';
+    announcementTemplateInput.querySelector('option[value="eltra-welcome"]').disabled = isBirthday;
     announcementTemplateInput.value = announcementTemplateId(item);
+    $('item-title-label').textContent = isBirthday ? 'Birthday slide title (optional)' : 'Announcement title';
     $('item-title').value = item?.title ?? '';
+    $('item-title').placeholder = isBirthday ? 'Use the current month' : '';
     $('item-message').value = item?.message ?? '';
+    $('hide-announcement-label').checked = item?.hideAnnouncementLabel ?? (announcementTemplateId(item) === 'eltra-welcome');
+    $('item-title-position').value = item?.titlePosition ?? '';
+    $('item-title-scale').value = item?.titleScale ?? 100;
+    $('item-message-scale').value = item?.messageScale ?? 100;
     $('item-duration').value = item?.seconds ?? slideDuration(item);
     $('item-media-name').textContent = assetFor(item?.assetId)?.name ?? '';
     $('background-name').textContent = assetFor(item?.backgroundAssetId)?.name ?? 'Default background';
     $('clear-background').hidden = !item?.backgroundAssetId;
+    if (isBirthday) {
+        birthdayHighlightInput.value = item.birthdayHighlightColor || defaultBirthdayHighlight;
+        $('birthday-text-scale').value = item.birthdayTextScale ?? 100;
+        $('birthday-centered').checked = item.birthdayCentered === true;
+        renderBirthdayRows(item);
+    } else {
+        birthdayRows.replaceChildren();
+    }
     renderPreview();
+}
+
+function twoDigits(value) {
+    return String(value).padStart(2, '0');
+}
+
+function renderBirthdayRows(item) {
+    const birthdays = item.birthdays ?? [];
+    addBirthdayRow.disabled = birthdays.length >= birthdayRowLimit;
+    birthdayRows.replaceChildren(...birthdays.map((entry, index) => {
+        const row = document.createElement('li');
+        row.className = 'birthday-row';
+        const label = 'Birthday ' + (index + 1) + ' ';
+        const name = document.createElement('input');
+        name.type = 'text';
+        name.maxLength = 80;
+        name.placeholder = 'Name';
+        name.setAttribute('aria-label', label + 'name');
+        name.value = entry.name ?? '';
+
+        const month = document.createElement('select');
+        month.setAttribute('aria-label', label + 'month');
+        month.replaceChildren(new Option('Month', ''), ...birthdayMonths.map((title, i) => new Option(title, twoDigits(i + 1))));
+        const day = document.createElement('select');
+        day.setAttribute('aria-label', label + 'day');
+        const [initialMonth, initialDay] = (entry.date ?? '').split('-');
+        month.value = initialMonth;
+
+        function updateDays(value) {
+            const days = birthdayDaysPerMonth[Number(month.value) - 1] || 31;
+            day.replaceChildren(new Option('Day', ''), ...Array.from({ length: days }, (_, i) => new Option(i + 1, twoDigits(i + 1))));
+            day.value = Number(value) <= days ? value : '';
+        }
+        updateDays(initialDay || '');
+
+        const updatePreview = () => {
+            markDirty();
+            renderPreview();
+        };
+        const updateDate = () => {
+            entry.date = month.value + '-' + day.value;
+            updatePreview();
+        };
+        name.addEventListener('input', () => {
+            entry.name = name.value;
+            updatePreview();
+        });
+        month.addEventListener('change', () => {
+            updateDays(day.value);
+            updateDate();
+        });
+        day.addEventListener('change', updateDate);
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'button quiet compact remove';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', 'Remove birthday ' + (index + 1));
+        remove.addEventListener('click', () => {
+            birthdays.splice(index, 1);
+            renderBirthdayRows(item);
+            (birthdayRows.children[index]?.querySelector('input') || addBirthdayRow).focus();
+            updatePreview();
+        });
+        row.append(name, month, day, remove);
+        return row;
+    }));
 }
 
 function selectItem(id) {
@@ -412,6 +542,15 @@ function showControllerAddress(address, resetInput = false) {
     addressFields.disabled = false;
 }
 
+async function loadControllerAddress() {
+    try {
+        const { address } = await requestState('/api/player/controller-address');
+        showControllerAddress(address, true);
+    } catch (error) {
+        addressError.textContent = 'Could not load the controller address. ' + error.message;
+    }
+}
+
 $('controller-address-form').addEventListener('submit', async event => {
     event.preventDefault();
     activityRevision++;
@@ -432,6 +571,85 @@ $('controller-address-form').addEventListener('submit', async event => {
     }
 });
 
+function showMediaStorage({ path, pendingPath }) {
+    $('media-storage-current').textContent = path;
+    $('media-storage-pending').textContent = pendingPath ?? '';
+    $('media-storage-pending').hidden = !pendingPath;
+    $('media-storage-pending-label').hidden = !pendingPath;
+    savedMediaStoragePath = pendingPath ?? path ?? '';
+    mediaStorageInput.value = savedMediaStoragePath;
+    mediaStorageFields.disabled = false;
+}
+
+async function loadMediaStorage() {
+    try {
+        showMediaStorage(await requestState('/api/controller/media-storage'));
+    } catch (error) {
+        $('media-storage-current').textContent = 'Unavailable';
+        $('media-storage-error').textContent = 'Could not load the media storage folder. ' + error.message;
+    }
+}
+
+$('media-storage-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const feedback = $('media-storage-feedback');
+    const errorOutput = $('media-storage-error');
+    savingMediaStorage = true;
+    mediaStorageFields.disabled = true;
+    feedback.textContent = 'Saving media location…';
+    errorOutput.textContent = '';
+    try {
+        const state = await requestState('/api/controller/media-storage', { path: mediaStorageInput.value.trim() || null }, 'PUT');
+        showMediaStorage(state);
+        feedback.textContent = state.pendingPath
+            ? 'Media location saved. Restart the controller to apply it.'
+            : 'The current media folder will stay in use.';
+    } catch (error) {
+        feedback.textContent = '';
+        errorOutput.textContent = error.message;
+    } finally {
+        savingMediaStorage = false;
+        mediaStorageFields.disabled = false;
+    }
+});
+
+backupButton.addEventListener('click', async () => {
+    const feedback = $('controller-backup-feedback');
+    const errorOutput = $('controller-backup-error');
+    backupButton.disabled = true;
+    feedback.textContent = 'Preparing configuration backup…';
+    errorOutput.textContent = '';
+    try {
+        const response = await fetch('/api/controller/backup', {
+            cache: 'no-store',
+            headers: { 'X-CastMeNow-Editor': '1' },
+        });
+        if (!response.ok) {
+            const payload = await response.json().catch(() => null);
+            throw new Error(payload?.error || 'The controller returned HTTP ' + response.status + '.');
+        }
+        const fileName = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || 'CastMeNow-configuration-backup.zip';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        feedback.textContent = 'Configuration backup download started.';
+    } catch (error) {
+        feedback.textContent = '';
+        errorOutput.textContent = error.message;
+    } finally {
+        backupButton.disabled = false;
+    }
+});
+
+function hasUnsavedSettings() {
+    return addressInput.value !== savedControllerAddress || mediaStorageInput.value !== savedMediaStoragePath;
+}
+
 const shutdownDialog = $('shutdown-dialog');
 const shutdownError = $('shutdown-error');
 const shutdownCancel = $('cancel-shutdown');
@@ -448,7 +666,7 @@ async function loadControllerService() {
 
 $('shutdown-controller').addEventListener('click', () => {
     shutdownError.textContent = '';
-    $('shutdown-unsaved').hidden = !dirty && !deviceEdits.size && addressInput.value === savedControllerAddress;
+    $('shutdown-unsaved').hidden = !hasUnsavedSettings();
     shutdownDialog.showModal();
 });
 shutdownCancel.addEventListener('click', () => shutdownDialog.close());
@@ -458,7 +676,7 @@ shutdownDialog.addEventListener('cancel', event => {
 $('shutdown-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (shuttingDown) return;
-    if (busy || savingControllerAddress || deviceFields.disabled) {
+    if (savingControllerAddress || savingMediaStorage || backupButton.disabled) {
         shutdownError.textContent = 'Wait for the current operation to finish, then try again.';
         return;
     }
@@ -475,7 +693,7 @@ $('shutdown-form').addEventListener('submit', async event => {
         dirty = false;
         shutdownDialog.close();
         $('controller-header').hidden = true;
-        $('projects').hidden = true;
+        $('controller-settings').hidden = true;
         const stopped = $('controller-stopped');
         stopped.hidden = false;
         stopped.focus();
@@ -506,7 +724,7 @@ function showDelivery({ published, player, devices: registered = [], controllerA
 }
 
 async function refreshDelivery() {
-    if (refreshing || busy || deviceFields.disabled || savingControllerAddress || shuttingDown) {
+    if (refreshing || busy) {
         return;
     }
     refreshing = true;
@@ -519,13 +737,31 @@ async function refreshDelivery() {
         if (revision === activityRevision) {
             updateSummary(summary);
             showDelivery(state);
-            showDevices(state.devices);
         }
     } catch {
         if (revision === activityRevision) {
             $('player-status').textContent = 'Controller unavailable';
             $('player-status').dataset.state = 'waiting';
         }
+    } finally {
+        refreshing = false;
+    }
+}
+
+async function refreshRegisteredPlayers() {
+    if (refreshing || deviceFields.disabled) return;
+    refreshing = true;
+    const revision = activityRevision;
+    try {
+        const state = await requestState('/api/controller');
+        if (revision === activityRevision) {
+            publishedVersion = state.published?.version ?? 0;
+            showControllerAddress(state.controllerAddress);
+            showDevices(state.devices);
+            $('players-load-error').textContent = '';
+        }
+    } catch (error) {
+        $('players-load-error').textContent = 'Could not load registered players. ' + error.message;
     } finally {
         refreshing = false;
     }
@@ -540,11 +776,48 @@ function validateProject() {
             selectItem(item.id);
             throw new Error('Enter an announcement title or message.');
         }
+        if (item.kind === 'birthday') {
+            const error = birthdayValidationError(item.birthdays ?? []);
+            if (error) {
+                selectItem(item.id);
+                throw new Error(error);
+            }
+            const scale = item.birthdayTextScale;
+            if (scale != null && (!Number.isInteger(scale) || scale < 50 || scale > 175)) {
+                selectItem(item.id);
+                throw new Error('Set birthday text size between 50% and 175%.');
+            }
+        }
+        if (item.kind === 'announcement' && [item.titleScale, item.messageScale].some(scale =>
+            scale != null && (!Number.isInteger(scale) || scale < 50 || scale > 175))) {
+            selectItem(item.id);
+            throw new Error('Set title and message sizes between 50% and 175%.');
+        }
         if (item.kind !== 'video' && (!Number.isInteger(item.seconds) || item.seconds < 2 || item.seconds > 60)) {
             selectItem(item.id);
             throw new Error('Set the selected slide to 2–60 seconds.');
         }
     }
+}
+
+function birthdayValidationError(entries) {
+    if (!entries.length || entries.length > birthdayRowLimit) {
+        return 'Enter between 1 and ' + birthdayRowLimit + ' birthdays.';
+    }
+    const monthlyCounts = Array(12).fill(0);
+    for (const [index, entry] of entries.entries()) {
+        if (!entry.name?.trim() || entry.name.trim().length > 80) {
+            return 'Enter a name of up to 80 characters for birthday ' + (index + 1) + '.';
+        }
+        const [month, day] = (entry.date ?? '').split('-').map(Number);
+        if (!/^\d{2}-\d{2}$/.test(entry.date) || day < 1 || !(day <= birthdayDaysPerMonth[month - 1])) {
+            return 'Choose a valid month and day for birthday ' + (index + 1) + '.';
+        }
+        if (++monthlyCounts[month - 1] > birthdayMonthLimit) {
+            return 'Enter up to ' + birthdayMonthLimit + ' birthdays per month.';
+        }
+    }
+    return '';
 }
 
 async function saveProject() {
@@ -576,6 +849,10 @@ function editSelected(field, value) {
     }
 }
 
+function editAnnouncementScale(field, value) {
+    editSelected(field, Number.isFinite(value) && value !== 100 ? value : null);
+}
+
 function insertItem(item, index) {
     project.items.splice(index, 0, { id: crypto.randomUUID(), ...item });
     markDirty();
@@ -585,43 +862,61 @@ function insertItem(item, index) {
 function renderAnnouncementTemplates() {
     for (const [id, template] of announcementTemplates) {
         announcementTemplateInput.add(new Option(template.name, id));
-
-        const card = document.createElement('li');
-        card.className = 'announcement-choice';
-        const preview = document.createElement('div');
-        preview.className = 'screen';
-        preview.setAttribute('aria-hidden', 'true');
-        drawScreen(preview, {
+        const draft = {
             kind: 'announcement',
-            announcementTemplate: id,
-            title: 'Team update',
-            message: 'Join us on Friday at 14:00.',
-        }, null, id ? { url: '/sample.svg' } : null);
-
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'announcement-choice-button';
-        const name = document.createElement('strong');
-        name.textContent = template.name;
-        const description = document.createElement('span');
-        description.className = 'hint';
-        description.textContent = template.description;
-        button.append(name, description);
-        button.addEventListener('click', () => {
-            const index = project.items.indexOf(selectedItem());
-            insertItem({
-                kind: 'announcement',
-                announcementTemplate: id || null,
-                title: '',
-                message: '',
-                seconds: defaultDuration,
-            }, index + 1);
-            announcementDialog.close();
-            $('item-title').focus();
-        });
-        card.append(preview, button);
-        $('announcement-choices').append(card);
+            announcementTemplate: id || null,
+            title: template.welcome ? template.previewTitle : '',
+            message: '',
+            seconds: template.welcome ? 10 : defaultDuration,
+        };
+        addAnnouncementChoice(template.name, template.description, draft, {
+            ...draft,
+            title: template.previewTitle || 'Team update',
+            message: template.welcome ? '' : 'Join us on Friday at 14:00.',
+        }, () => $('item-title'));
     }
+
+    const birthdayDraft = {
+        kind: 'birthday',
+        announcementTemplate: 'eltra',
+        title: '',
+        birthdayHighlightColor: defaultBirthdayHighlight,
+        seconds: birthdaySlideDuration,
+    };
+    addAnnouncementChoice('Birthday', 'Monthly birthdays with a highlight for today.', {
+        ...birthdayDraft,
+        birthdays: [{ name: '', date: '' }],
+    }, {
+        ...birthdayDraft,
+        birthdays: [{ name: 'Alex', date: birthdaySlides.dateKey() }],
+    }, () => birthdayRows.querySelector('input'));
+}
+
+function addAnnouncementChoice(label, detail, draft, sample, focusTarget) {
+    const card = document.createElement('li');
+    card.className = 'announcement-choice';
+    const preview = document.createElement('div');
+    preview.className = 'screen';
+    preview.setAttribute('aria-hidden', 'true');
+    drawScreen(preview, sample);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'announcement-choice-button';
+    const name = document.createElement('strong');
+    name.textContent = label;
+    const description = document.createElement('span');
+    description.className = 'hint';
+    description.textContent = detail;
+    button.append(name, description);
+    button.addEventListener('click', () => {
+        const index = project.items.indexOf(selectedItem());
+        insertItem(structuredClone(draft), draft.announcementTemplate === 'eltra-welcome' ? 0 : index + 1);
+        announcementDialog.close();
+        focusTarget()?.focus();
+    });
+    card.append(preview, button);
+    $('announcement-choices').append(card);
 }
 
 function appendLocalSlides() {
@@ -658,7 +953,7 @@ function showMediaPreview() {
     $('insert-media').disabled = !pendingMedia;
     $('media-caption').textContent = pendingMedia ? pendingMedia.name : 'Preview at TV proportions.';
     const announcement = mediaMode === 'background' ? selectedItem() : null;
-    if (pendingMedia && announcementTemplateId(announcement)) {
+    if (pendingMedia && (announcement?.kind === 'birthday' || announcementTemplateId(announcement))) {
         drawScreen(mediaPreview, announcement, null, pendingMedia);
     } else {
         drawScreen(mediaPreview, pendingMedia, pendingMedia);
@@ -832,7 +1127,6 @@ $('clear-background').addEventListener('click', () => {
     markDirty();
     renderInspector();
 });
-renderAnnouncementTemplates();
 $('add-announcement').addEventListener('click', () => announcementDialog.showModal());
 $('cancel-announcement').addEventListener('click', () => announcementDialog.close());
 $('add-local-slides').addEventListener('click', appendLocalSlides);
@@ -852,9 +1146,31 @@ $('fullscreen-preview').addEventListener('click', async () => {
     }
 });
 projectName.addEventListener('input', markDirty);
-announcementTemplateInput.addEventListener('change', event => editSelected('announcementTemplate', event.target.value || null));
+announcementTemplateInput.addEventListener('change', event => {
+    editSelected('announcementTemplate', event.target.value || null);
+    $('hide-announcement-label').checked = selectedItem()?.hideAnnouncementLabel ?? (event.target.value === 'eltra-welcome');
+});
+$('hide-announcement-label').addEventListener('change', event => {
+    const hiddenByDefault = announcementTemplateId(selectedItem()) === 'eltra-welcome';
+    editSelected('hideAnnouncementLabel', event.target.checked === hiddenByDefault ? null : event.target.checked);
+});
+birthdayHighlightInput.addEventListener('input', event => editSelected('birthdayHighlightColor', event.target.value));
+$('birthday-text-scale').addEventListener('input', event => editAnnouncementScale('birthdayTextScale', event.target.valueAsNumber));
+$('birthday-centered').addEventListener('change', event => editSelected('birthdayCentered', event.target.checked || null));
+addBirthdayRow.addEventListener('click', () => {
+    const item = selectedItem();
+    item.birthdays ??= [];
+    item.birthdays.push({ name: '', date: '' });
+    markDirty();
+    renderBirthdayRows(item);
+    renderPreview();
+    birthdayRows.lastElementChild.querySelector('input').focus();
+});
 $('item-title').addEventListener('input', event => editSelected('title', event.target.value));
 $('item-message').addEventListener('input', event => editSelected('message', event.target.value));
+$('item-title-position').addEventListener('change', event => editSelected('titlePosition', event.target.value || null));
+$('item-title-scale').addEventListener('input', event => editAnnouncementScale('titleScale', event.target.valueAsNumber));
+$('item-message-scale').addEventListener('input', event => editAnnouncementScale('messageScale', event.target.valueAsNumber));
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 $('publish-project').addEventListener('click', () => {
@@ -873,7 +1189,7 @@ $('publish-project').addEventListener('click', () => {
     });
 });
 window.addEventListener('beforeunload', event => {
-    if (dirty) {
+    if ($('controller-stopped').hidden && (dirty || deviceEdits.size || hasUnsavedSettings())) {
         event.preventDefault();
         event.returnValue = '';
     }
@@ -1029,7 +1345,8 @@ deviceEditor.addEventListener('submit', async (event) => {
     }
 });
 
-async function initialize() {
+async function initializeProjects() {
+    renderAnnouncementTemplates();
     try {
         await workspaceAction(async () => {
             const [state, summary] = await Promise.all([
@@ -1038,7 +1355,6 @@ async function initialize() {
             ]);
             updateSummary(summary);
             showDelivery(state);
-            showDevices(state.devices);
 
             const initial = projects.find(saved => saved.id === activeProjectId) ?? projects[0];
             if (initial) {
@@ -1050,5 +1366,31 @@ async function initialize() {
     }
 }
 
-initialize();
-loadControllerService();
+function initializePage() {
+    const pages = new Map([
+        ['/', 'projects'],
+        ['/players', 'players-page'],
+        ['/downloads', 'downloads-page'],
+        ['/settings', 'controller-settings'],
+    ]);
+    const pathname = location.pathname.replace(/\/+$/, '') || '/';
+    const page = pages.has(pathname) ? pathname : '/';
+    $(pages.get(page)).hidden = false;
+    const activeLink = document.querySelector('.top-nav a[href="' + page + '"]');
+    activeLink.setAttribute('aria-current', 'page');
+    document.title = 'Cast Me Now · ' + activeLink.textContent;
+    if (page === '/players') {
+        refreshRegisteredPlayers();
+        deliveryTimer = setInterval(refreshRegisteredPlayers, 8000);
+    } else if (page === '/downloads') {
+        loadControllerAddress();
+    } else if (page === '/settings') {
+        loadControllerAddress();
+        loadMediaStorage();
+        loadControllerService();
+    } else {
+        initializeProjects();
+    }
+}
+
+initializePage();

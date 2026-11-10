@@ -285,17 +285,19 @@ body {
 
 .announcement:not([data-template]) h1 {
   max-width: 100%;
+    min-width: 0;
   margin: 0 0 calc(2.1 * var(--slide-unit));
-  font-size: calc(4.8 * var(--slide-unit));
+  font-size: calc(4.8 * var(--slide-unit) * var(--announcement-title-scale, 1));
   line-height: 1.06;
-  white-space: pre-line;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .announcement:not([data-template]) #message {
   max-width: 100%;
   margin: 0;
   color: #e4efff;
-  font-size: calc(2.45 * var(--slide-unit));
+  font-size: calc(2.45 * var(--slide-unit) * var(--announcement-message-scale, 1));
   line-height: 1.25;
   white-space: pre-line;
 }

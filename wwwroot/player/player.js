@@ -8,6 +8,8 @@ const myTvStatus = document.querySelector('#my-tv-status');
 const announcement = document.querySelector('#announcement');
 const announcementLabel = document.querySelector('#announcement-label');
 const announcementLogo = document.querySelector('#announcement-logo');
+const announcementMotion = document.querySelector('#announcement-motion');
+const birthday = document.querySelector('#birthday');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -139,6 +141,10 @@ let slideSequence = 0;
 let slideTimer;
 let controlsTimer;
 
+announcementMotion.addEventListener('playing', () => {
+  if (!announcementMotion.hidden) announcement.toggleAttribute('data-welcome-motion', true);
+});
+
 function playerFormats(language) {
   const locale = language === 'nl' ? 'nl-NL' : 'en-US';
   const timeOptions = { hour: '2-digit', minute: '2-digit' };
@@ -191,6 +197,10 @@ function showSlide(index) {
   slideIndex = index;
   const slide = slides[index];
   announcement.hidden = slide.kind !== 'announcement';
+  announcementMotion.pause();
+  announcementMotion.hidden = true;
+  announcement.toggleAttribute('data-welcome-motion', false);
+  birthday.hidden = slide.kind !== 'birthday';
   photo.hidden = slide.kind !== 'image';
   localInfo.hidden = slide.kind !== 'weather' && slide.kind !== 'traffic';
   video.hidden = true;
@@ -205,10 +215,20 @@ function showSlide(index) {
 
   if (!localInfo.hidden) {
     updateLocalInfo(slide.kind);
+  } else if (slide.kind === 'birthday') {
+    birthday.replaceChildren(birthdaySlides.create(slide, {
+      templateId: slide.announcementTemplate,
+      backgroundUrl: images.get(slide.backgroundUrl),
+      language,
+      celebrate: true,
+    }));
   } else if (slide.kind === 'announcement') {
-    const template = slide.announcementTemplate;
+    const welcome = slide.announcementTemplate === 'eltra-welcome';
+    const template = welcome ? 'eltra' : slide.announcementTemplate;
     const branded = template === 'eltra' || template === 'vanwees';
     announcement.classList.toggle('announcement-template', branded);
+    announcementLabel.hidden = slide.hideAnnouncementLabel ?? welcome;
+    announcementLayout.apply(announcement, slide);
     announcement.toggleAttribute('data-dense', branded && ((slide.title?.length || 0) > 60 || (slide.message?.length || 0) > 240));
     announcementLogo.hidden = !branded;
     if (branded) {
@@ -221,9 +241,21 @@ function showSlide(index) {
     }
     title.textContent = slide.title;
     message.textContent = slide.message;
-    background.hidden = !slide.backgroundUrl;
-    if (slide.backgroundUrl) background.src = images.get(slide.backgroundUrl);
+    const templateImageUrl = branded ? '/player/brands/' + template + '-hero.jpg' : null;
+    const moving = welcome && !slide.backgroundUrl;
+    const imageUrl = moving ? null : slide.backgroundUrl ? images.get(slide.backgroundUrl) : templateImageUrl;
+    background.hidden = !imageUrl;
+    if (imageUrl) background.src = imageUrl;
     else background.removeAttribute('src');
+    if (moving) {
+      announcementMotion.hidden = false;
+      if (!announcementMotion.hasAttribute('src')) {
+        announcementMotion.poster = templateImageUrl;
+        announcementMotion.src = '/player/brands/eltra-motion.mp4';
+      }
+      if (announcementMotion.readyState > 0) announcementMotion.currentTime = 0;
+      announcementMotion.play().catch(() => {});
+    }
   } else {
     photo.src = images.get(slide.url);
     photo.alt = slide.name || '';
@@ -544,7 +576,7 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const response = await fetch(`${playerApi}/loop?localSlides=true`, { signal: timeoutSignal(8000) });
+    const response = await fetch(`${playerApi}/loop?localSlides=true&birthdaySlides=true`, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {
         window.location.reload();
