@@ -87,7 +87,7 @@
         return result;
     }
 
-    async function create(format, name, items, render, progress) {
+    async function create(format, name, handle, items, render, progress) {
         const holder = document.createElement('div');
         holder.className = 'project-export-holder';
         holder.setAttribute('aria-hidden', 'true');
@@ -99,7 +99,6 @@
             await Promise.all([
                 load(vendor + 'html-to-image.js'),
                 load(vendor + writers[format]),
-                load('/project-export-files.js'),
             ]);
             const slides = [];
             for (const [index, item] of items.entries()) {
@@ -107,7 +106,7 @@
                 const title = render(surface, item);
                 slides.push(...await snapshots(surface, title));
             }
-            await projectExportFiles.save(format, name, slides);
+            await projectExportFiles.save(format, name, slides, handle);
         } finally {
             holder.remove();
         }

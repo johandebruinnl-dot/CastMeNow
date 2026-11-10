@@ -3,6 +3,10 @@
     const height = 540;
     const pointsPerInch = 72;
     const jpegPrefix = 'data:image/jpeg;base64,';
+    const formats = {
+        pdf: { description: 'PDF document', mime: 'application/pdf' },
+        pptx: { description: 'PowerPoint presentation', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
+    };
 
     function metadataText(value) {
         return String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim();
@@ -14,7 +18,35 @@
         return (safeStem || 'Cast Me Now project') + '.' + extension;
     }
 
-    async function save(format, projectName, slides) {
+    async function pick(format, projectName) {
+        const type = formats[format];
+        if (!type) throw new Error('Choose PDF or PowerPoint for the project export.');
+        if (typeof window.showSaveFilePicker !== 'function') return undefined;
+        try {
+            return await window.showSaveFilePicker({
+                suggestedName: downloadName(metadataText(projectName), format),
+                types: [{ description: type.description, accept: { [type.mime]: ['.' + format] } }],
+                excludeAcceptAllOption: true,
+            });
+        } catch (error) {
+            if (error.name === 'AbortError') return null;
+            if (error.name === 'SecurityError' || error.name === 'NotAllowedError') return undefined;
+            throw error;
+        }
+    }
+
+    async function writeFile(destination, blob) {
+        const file = await destination.createWritable();
+        try {
+            await file.write(blob);
+            await file.close();
+        } catch (error) {
+            await file.abort().catch(() => {});
+            throw error;
+        }
+    }
+
+    async function save(format, projectName, slides, destination) {
         if (format !== 'pdf' && format !== 'pptx') throw new Error('Choose PDF or PowerPoint for the project export.');
         if (!Array.isArray(slides) || slides.length === 0) throw new Error('Add a slide before exporting this project.');
         slides.forEach((slide, index) => {
@@ -35,7 +67,8 @@
                 if (index > 0) pdf.addPage([width, height], 'landscape');
                 pdf.addImage(image, 'JPEG', 0, 0, width, height);
             });
-            pdf.save(fileName);
+            if (destination) await writeFile(destination, pdf.output('blob'));
+            else pdf.save(fileName);
             return;
         }
 
@@ -50,8 +83,9 @@
             const altText = metadataText(slideTitle) || 'Slide ' + (index + 1);
             pptx.addSlide().addImage({ data: image, x: 0, y: 0, w, h, altText });
         });
-        await pptx.writeFile({ fileName });
+        if (destination) await writeFile(destination, await pptx.write({ outputType: 'blob' }));
+        else await pptx.writeFile({ fileName });
     }
 
-    window.projectExportFiles = { save };
+    window.projectExportFiles = { pick, save };
 })();

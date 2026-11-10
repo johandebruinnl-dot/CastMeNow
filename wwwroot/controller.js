@@ -926,15 +926,27 @@ async function saveProject() {
 
 async function exportProject(format) {
     const name = projectName.value.trim() || project.name;
+    editorFeedback.textContent = '';
+    // Ask for the destination while the export button click still grants browser activation.
+    const handle = await projectExportFiles.pick(format, name);
+    if (handle === null) return;
+
     editorFeedback.textContent = 'Preparing export…';
-    await projectExport.create(format, name, project.items, (surface, item) => {
-        const asset = assetFor(item.assetId);
-        drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
-        return item.title || asset?.name || kindLabel[item.kind];
-    }, (slide, total) => {
-        editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
-    });
-    editorFeedback.textContent = 'Project exported.';
+    try {
+        await projectExport.create(format, name, handle, project.items, (surface, item) => {
+            const asset = assetFor(item.assetId);
+            drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
+            return item.title || asset?.name || kindLabel[item.kind];
+        }, (slide, total) => {
+            editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
+        });
+    } catch (error) {
+        editorFeedback.textContent = '';
+        throw error;
+    }
+    editorFeedback.textContent = handle === undefined
+        ? 'Export sent to your browser’s downloads.'
+        : 'Project saved to the selected file.';
 }
 
 function editSelected(field, value) {

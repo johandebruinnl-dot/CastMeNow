@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.6.3. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
+The controller source is version 1.6.5. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
 
 ## Run on Windows
 
@@ -33,7 +33,9 @@ Use **Delete project** to remove the selected saved project after confirming. Pu
 
 In **Registered Players**, select a retired device and choose **Remove player**. This also unpairs a TV. An installed agent can register again if it reconnects.
 
-Use **Export project** to download the current draft as a widescreen PDF or PowerPoint. Each page uses the slide’s appearance from the editor. Video appears as a still, and traffic and weather show their location setup messages.
+Use **Export project** to save the current draft as a widescreen PDF or PowerPoint. Edge and Chrome can open a Save As dialog when you use the local controller address. Each page uses the slide’s appearance from the editor. Video appears as a still, and traffic and weather show their location setup messages.
+
+Use the theme switch next to **Open TV player** to choose the controller’s daylight or dark appearance.
 
 Refresh a browser player after upgrading the controller to load the new layouts. Installed players need agent 1.3.0 for the Event and New Employee layouts, or 1.2.5 for animated birthdays and custom text placement. Earlier versions receive slides they don't support as text announcements.
 
