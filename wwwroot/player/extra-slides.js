@@ -22,6 +22,7 @@
     const copy = labels[language] || labels.en;
     const brand = { eltra: 'Eltra', vanwees: 'Van Wees' }[templateId];
     const root = element('section', `announcement-template extra-slide extra-slide-${item.kind}`);
+    root.style.setProperty('--extra-slide-message-scale', Math.min(175, Math.max(90, item.messageScale ?? 100)) / 100);
     if (brand) root.dataset.template = templateId;
 
     const isEvent = item.kind === 'event';

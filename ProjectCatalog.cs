@@ -267,7 +267,8 @@ internal sealed partial class PlaylistStore
             }
             return new ProjectItem(item.Id, "event", title, message, seconds, BackgroundAssetId: background,
                 AnnouncementTemplate: template, EventDate: item.EventDate, EventTime: time,
-                EventLocation: string.IsNullOrEmpty(location) ? null : location);
+                EventLocation: string.IsNullOrEmpty(location) ? null : location,
+                MessageScale: ValidateTextScale(item.MessageScale, "Event details", minimum: 90));
         }
         if (item.Kind == "employee")
         {
@@ -287,7 +288,8 @@ internal sealed partial class PlaylistStore
             };
             return new ProjectItem(item.Id, "employee", title, message, seconds, BackgroundAssetId: background,
                 AnnouncementTemplate: template, EmployeePhotoSide: side, EmployeePhotoPosition: position,
-                EmployeeScroll: item.EmployeeScroll == false ? false : null);
+                EmployeeScroll: item.EmployeeScroll == false ? false : null,
+                MessageScale: ValidateTextScale(item.MessageScale, "Employee story", minimum: 90));
         }
         if (title.Length > 100 || message.Length > 500 || (title.Length == 0 && message.Length == 0))
         {
@@ -308,9 +310,9 @@ internal sealed partial class PlaylistStore
             HideAnnouncementLabel: item.HideAnnouncementLabel == (template == "eltra-welcome") ? null : item.HideAnnouncementLabel);
     }
 
-    private static int? ValidateTextScale(int? scale, string field)
+    private static int? ValidateTextScale(int? scale, string field, int minimum = 50)
     {
-        if (scale is < 50 or > 175) throw new ArgumentException($"{field} text size must be between 50% and 175%.");
+        if (scale < minimum || scale > 175) throw new ArgumentException($"{field} text size must be between {minimum}% and 175%.");
         return scale == 100 ? null : scale;
     }
 

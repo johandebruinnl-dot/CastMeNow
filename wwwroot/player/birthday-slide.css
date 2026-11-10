@@ -86,17 +86,19 @@
 
 .birthday-list-dense li { padding-block: 0.17em; }
 
-.birthday-slide[data-birthday-centered] .birthday-label,
-.birthday-slide[data-birthday-centered] .birthday-title,
-.birthday-slide[data-birthday-centered] .birthday-name,
-.birthday-slide[data-birthday-centered] .birthday-empty {
-    text-align: center;
+.birthday-slide[data-birthday-centered] .birthday-list {
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
 }
 
 .birthday-slide[data-birthday-centered] .birthday-list-single {
     grid-template-columns: minmax(0, 1fr);
-    width: 68%;
-    margin-inline: auto;
+    width: 65%;
+}
+
+.birthday-slide[data-template="vanwees"][data-birthday-centered] .birthday-list {
+    left: 25.53%;
 }
 
 .birthday-slide[data-template="vanwees"] .birthday-list li {

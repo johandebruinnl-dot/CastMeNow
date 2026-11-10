@@ -422,9 +422,11 @@ function renderInspector() {
         $('event-time').value = item.eventTime ?? '';
         $('event-location').value = item.eventLocation ?? '';
         $('event-message').value = item.message ?? '';
+        $('event-details-scale').value = item.messageScale ?? 100;
     }
     if (isEmployee) {
         $('employee-story').value = item.message ?? '';
+        $('employee-story-scale').value = item.messageScale ?? 100;
         $('employee-photo-side').value = item.employeePhotoSide ?? 'left';
         $('employee-photo-position').value = item.employeePhotoPosition ?? 'center';
         $('employee-scroll').checked = item.employeeScroll !== false;
@@ -864,6 +866,11 @@ function validateProject() {
                 selectItem(item.id);
                 throw new Error('Choose an event date.');
             }
+            const scale = item.messageScale;
+            if (scale != null && (!Number.isInteger(scale) || scale < 90 || scale > 175)) {
+                selectItem(item.id);
+                throw new Error('Set the text size between 90% and 175%.');
+            }
         }
         if (item.kind === 'announcement' && [item.titleScale, item.messageScale].some(scale =>
             scale != null && (!Number.isInteger(scale) || scale < 50 || scale > 175))) {
@@ -926,7 +933,7 @@ function editSelected(field, value) {
     }
 }
 
-function editAnnouncementScale(field, value) {
+function editTextScale(field, value) {
     editSelected(field, Number.isFinite(value) && value !== 100 ? value : null);
 }
 
@@ -1276,13 +1283,15 @@ $('event-date').addEventListener('input', event => editSelected('eventDate', eve
 $('event-time').addEventListener('input', event => editSelected('eventTime', event.target.value || null));
 $('event-location').addEventListener('input', event => editSelected('eventLocation', event.target.value));
 $('event-message').addEventListener('input', event => editSelected('message', event.target.value));
+$('event-details-scale').addEventListener('input', event => editTextScale('messageScale', event.target.valueAsNumber));
 $('employee-story').addEventListener('input', event => editSelected('message', event.target.value));
+$('employee-story-scale').addEventListener('input', event => editTextScale('messageScale', event.target.valueAsNumber));
 $('employee-photo-side').addEventListener('change', event => editSelected('employeePhotoSide', event.target.value));
 $('employee-photo-position').addEventListener('change', event => editSelected('employeePhotoPosition', event.target.value));
 $('employee-scroll').addEventListener('change', event => editSelected('employeeScroll', event.target.checked));
 $('item-title-position').addEventListener('change', event => editSelected('titlePosition', event.target.value || null));
-$('item-title-scale').addEventListener('input', event => editAnnouncementScale('titleScale', event.target.valueAsNumber));
-$('item-message-scale').addEventListener('input', event => editAnnouncementScale('messageScale', event.target.valueAsNumber));
+$('item-title-scale').addEventListener('input', event => editTextScale('titleScale', event.target.valueAsNumber));
+$('item-message-scale').addEventListener('input', event => editTextScale('messageScale', event.target.valueAsNumber));
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 $('delete-project').addEventListener('click', () => {

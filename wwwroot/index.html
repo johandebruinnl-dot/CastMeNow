@@ -36,7 +36,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.5.1">v1.5.1</span>
+                    <span class="controller-version" aria-label="Controller version 1.5.3">v1.5.3</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -174,7 +174,7 @@
                                         <input id="birthday-text-scale" type="number" min="50" max="175" step="1" value="100">
                                     </div>
                                 </div>
-                                <label class="checkbox-field"><input id="birthday-centered" type="checkbox"> Center birthday content</label>
+                                <label class="checkbox-field"><input id="birthday-centered" type="checkbox"> Center birthday table</label>
                                 <p class="field-heading" id="birthday-list-heading">Birthday list</p>
                                 <p class="hint birthday-hint">Enter month and day only. The slide shows birthdays for the current month.</p>
                                 <ol class="birthday-rows" id="birthday-rows" aria-labelledby="birthday-list-heading"></ol>
@@ -195,10 +195,14 @@
                                 <input id="event-location" type="text" maxlength="120">
                                 <label for="event-message">Event details (optional)</label>
                                 <textarea id="event-message" rows="4" maxlength="800"></textarea>
+                                <label for="event-details-scale">Details size (%)</label>
+                                <input id="event-details-scale" type="number" min="90" max="175" step="1" value="100">
                             </div>
                             <div id="employee-fields" hidden>
                                 <label for="employee-story">Employee story</label>
                                 <textarea id="employee-story" rows="6" maxlength="3000"></textarea>
+                                <label for="employee-story-scale">Story size (%)</label>
+                                <input id="employee-story-scale" type="number" min="90" max="175" step="1" value="100">
                                 <div class="extra-slide-fields">
                                     <div>
                                         <label for="employee-photo-side">Portrait side</label>

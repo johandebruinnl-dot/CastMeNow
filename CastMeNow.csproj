@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.5.1</Version>
+    <Version>1.5.3</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultItemExcludes>$(DefaultItemExcludes);App_Data/**;PlayerAgent/**;ScreenSaver/**;ControllerSetup/**;releases/**</DefaultItemExcludes>
@@ -28,14 +28,14 @@
     <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64.tar.gz"
              Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64.tar.gz')"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.0.msi"
-             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.0.msi')"
+    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.2.msi"
+             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.2.msi')"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.0.zip"
-             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.0.zip')"
+    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.2.zip"
+             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.2.zip')"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64-1.3.0.tar.gz"
-             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64-1.3.0.tar.gz')"
+    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64-1.3.2.tar.gz"
+             Condition="Exists('PlayerAgent/dist/CastMeNow.PlayerAgent-linux-x64-1.3.2.tar.gz')"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

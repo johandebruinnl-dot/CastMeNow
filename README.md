@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.5.1 and the player agent source is version 1.3.0.
+The controller source is version 1.5.3 and the player agent source is version 1.3.2.
 
 ## Run on Windows
 
@@ -19,13 +19,15 @@ dotnet run --no-launch-profile
 3. Use **Add announcement** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
 
-On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, centering, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti animation.
+On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, table position, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti animation.
 
 **Eltra Welcome** adds an editable opener to the start of the project. The default background is a muted motion loop with Eltra's circuit artwork.
 
 Press Enter in the announcement title to add a line break. **Hide the Announcement label** hides the label and its accent rule for that slide.
 
 Choose **Event** to add a date, time, location, and description. **New Employee** places a portrait beside the story. Choose the portrait side and crop, and turn on scrolling for stories that extend beyond the screen. The player gives a scrolling story time to finish before moving on.
+
+Set the Event details or employee story to 90–175% of the default size. Installed players need agent 1.3.1 for these size controls.
 
 Use **Delete project** to remove the selected saved project after confirming. Publish a different project before deleting the one currently on air.
 
