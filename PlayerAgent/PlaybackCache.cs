@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 internal sealed class PlaybackCache
 {
@@ -260,6 +261,7 @@ internal sealed record Playlist(int Version, LoopContent? Content, PlaylistItem[
     int? LocationRevision = null, string? Country = null);
 internal sealed record LoopContent(string DisplayName, string Title, string Message, int DurationSeconds,
     bool PhotoFirst, string? ImageUrl, string ImageName, string? VideoUrl, string? VideoName);
-internal sealed record PlaylistItem(string Kind, string? Title, string? Message, int? Seconds, string? Url, string? Name, string? BackgroundUrl);
+internal sealed record PlaylistItem(string Kind, string? Title, string? Message, int? Seconds, string? Url, string? Name,
+    string? BackgroundUrl, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null);
 internal sealed record CachedPlaylist(Guid Id, Uri Controller, Playlist Source, Dictionary<string, string> Assets);
 internal sealed record MediaAsset(string Path, string ContentType);

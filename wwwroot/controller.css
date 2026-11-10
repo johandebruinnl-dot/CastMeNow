@@ -477,6 +477,39 @@ dialog::backdrop { background: #172b2292; }
 .dialog-body { padding: 1.2rem; }
 .dialog-body > .hint { margin: 0.3rem 0 1rem; }
 .dialog-actions { justify-content: flex-end; margin-top: 1rem; }
+.announcement-dialog { width: min(100% - 2rem, 53rem); }
+.announcement-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.announcement-choice {
+    position: relative;
+    padding: 0.45rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: #fcfdf9;
+}
+.announcement-choice:hover, .announcement-choice:focus-within {
+    border-color: #75ac8f;
+    background: var(--accent-light);
+}
+.announcement-choice .screen { border-radius: 0.35rem; pointer-events: none; }
+.announcement-choice-button {
+    display: grid;
+    gap: 0.18rem;
+    width: 100%;
+    border: 0;
+    padding: 0.52rem 0.18rem 0.12rem;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+.announcement-choice-button::after { position: absolute; inset: 0; content: ""; }
 .media-dialog { width: min(100% - 2rem, 48rem); }
 .media-layout { display: grid; grid-template-columns: minmax(12rem, 0.78fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
 .media-picker > div { margin-top: 0.65rem; }

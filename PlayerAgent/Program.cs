@@ -91,6 +91,9 @@ app.Use(async (context, next) =>
 app.MapGet("/", () => Results.Redirect("/player/"));
 app.MapGet("/player/", () => PlayerResource("index.html", "text/html; charset=utf-8"));
 app.MapGet("/player/player.css", () => PlayerResource("player.css", "text/css; charset=utf-8"));
+app.MapGet("/player/announcement-templates.css", () => PlayerResource("announcement-templates.css", "text/css; charset=utf-8"));
+app.MapGet("/player/brands/eltra.svg", () => PlayerResource("brands/eltra.svg", "image/svg+xml"));
+app.MapGet("/player/brands/vanwees.svg", () => PlayerResource("brands/vanwees.svg", "image/svg+xml"));
 app.MapGet("/player/player.js", () => PlayerResource("player.js", "text/javascript; charset=utf-8"));
 app.MapGet("/api/player/loop", () => cache.LocalPlaylist() is { } loop
     ? Results.Ok(loop)

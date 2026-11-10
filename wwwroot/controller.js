@@ -4,6 +4,8 @@ const editorFeedback = $('project-feedback');
 const projectName = $('project-name');
 const newProjectDialog = $('project-dialog');
 const mediaDialog = $('media-dialog');
+const announcementDialog = $('announcement-dialog');
+const announcementTemplateInput = $('item-announcement-template');
 const newProjectForm = $('new-project-form');
 const mediaForm = $('media-form');
 const previewScreen = $('preview-screen');
@@ -15,6 +17,11 @@ const addressError = $('controller-address-error');
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const kindLabel = { announcement: 'Announcement', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
+const announcementTemplates = new Map([
+    ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
+    ['eltra', { name: 'Eltra', description: 'Industrial blue, orange accents, and an optional image.' }],
+    ['vanwees', { name: 'Van Wees', description: 'White and plum, with a red rule and an optional image.' }],
+]);
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const imageAccept = 'image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp';
 const videoAccept = 'video/mp4,.mp4';
@@ -98,6 +105,17 @@ function itemName(item) {
 
 function itemTiming(item) {
     return item.kind === 'video' ? 'Plays to end' : (item.seconds ?? slideDuration(item)) + ' sec';
+}
+
+function announcementTemplateId(item) {
+    return item?.kind === 'announcement' && announcementTemplates.has(item.announcementTemplate)
+        ? item.announcementTemplate : '';
+}
+
+function itemDetails(item) {
+    const templateId = announcementTemplateId(item);
+    const template = templateId ? ' · ' + announcementTemplates.get(templateId).name : '';
+    return kindLabel[item.kind] + template + ' · ' + itemTiming(item);
 }
 
 function isLocalSlide(kind) {
@@ -194,7 +212,7 @@ function renderSequence() {
 
         details.className = 'item-summary';
         name.textContent = itemName(item);
-        detail.textContent = kindLabel[item.kind] + ' · ' + itemTiming(item);
+        detail.textContent = itemDetails(item);
         details.append(name, detail);
         button.append(order, icon, details);
         button.addEventListener('click', () => {
@@ -222,27 +240,43 @@ function drawScreen(screen, item, asset, background) {
     }
     const localSlide = isLocalSlide(item.kind);
     if (item.kind === 'announcement' || localSlide) {
+        const templateId = announcementTemplateId(item);
         const slide = document.createElement('div');
-        slide.className = 'announcement-screen';
+        slide.className = templateId ? 'announcement-template' : 'announcement-screen';
+        if (templateId) {
+            slide.dataset.template = templateId;
+            slide.toggleAttribute('data-dense', (item.title?.length || 0) > 60 || (item.message?.length || 0) > 240);
+        }
         if (background) {
             const image = document.createElement('img');
             image.src = background.url;
             image.alt = '';
-            image.className = 'announcement-backdrop';
+            image.className = templateId ? 'announcement-template-image' : 'announcement-backdrop';
             slide.append(image);
         }
 
         const copy = document.createElement('div');
-        copy.className = 'announcement-copy';
+        copy.className = templateId ? 'announcement-template-copy' : 'announcement-copy';
         const heading = document.createElement('strong');
         const message = document.createElement('p');
         const eyebrow = document.createElement('span');
-        eyebrow.className = 'eyebrow';
+        eyebrow.className = templateId ? 'announcement-template-label' : 'eyebrow';
+        if (templateId) {
+            heading.className = 'announcement-template-title';
+            message.className = 'announcement-template-message';
+        }
         eyebrow.textContent = localSlide ? 'Local update' : 'Announcement';
         heading.textContent = localSlide ? kindLabel[item.kind] : (item.title || (item.message ? '' : 'Your announcement'));
         message.textContent = localSlide ? 'Uses the country and postal code saved for each player.' : (item.message || '');
         copy.append(eyebrow, heading, message);
         slide.append(copy);
+        if (templateId) {
+            const logo = document.createElement('img');
+            logo.className = 'announcement-template-logo';
+            logo.src = '/player/brands/' + templateId + '.svg';
+            logo.alt = announcementTemplates.get(templateId).name;
+            slide.append(logo);
+        }
         screen.append(slide);
         return;
     }
@@ -269,7 +303,7 @@ function renderPreview(redraw = true) {
     const item = selectedItem();
     $('fullscreen-preview').hidden = !item || !document.fullscreenEnabled;
     $('preview-caption').textContent = item
-        ? 'Item ' + (project.items.indexOf(item) + 1) + ' of ' + project.items.length + ' · ' + kindLabel[item.kind] + ' · ' + itemTiming(item)
+        ? 'Item ' + (project.items.indexOf(item) + 1) + ' of ' + project.items.length + ' · ' + itemDetails(item)
         : 'Select an item to see how it will look on the TV.';
     if (redraw) {
         drawScreen(previewScreen, item, assetFor(item?.assetId), assetFor(item?.backgroundAssetId));
@@ -284,6 +318,7 @@ function renderInspector() {
     $('background-fields').hidden = !isAnnouncement;
     $('replace-fields').hidden = item?.kind !== 'image' && item?.kind !== 'video';
     $('duration-field').hidden = !item || item.kind === 'video';
+    announcementTemplateInput.value = announcementTemplateId(item);
     $('item-title').value = item?.title ?? '';
     $('item-message').value = item?.message ?? '';
     $('item-duration').value = item?.seconds ?? slideDuration(item);
@@ -547,6 +582,48 @@ function insertItem(item, index) {
     selectItem(project.items[index].id);
 }
 
+function renderAnnouncementTemplates() {
+    for (const [id, template] of announcementTemplates) {
+        announcementTemplateInput.add(new Option(template.name, id));
+
+        const card = document.createElement('li');
+        card.className = 'announcement-choice';
+        const preview = document.createElement('div');
+        preview.className = 'screen';
+        preview.setAttribute('aria-hidden', 'true');
+        drawScreen(preview, {
+            kind: 'announcement',
+            announcementTemplate: id,
+            title: 'Team update',
+            message: 'Join us on Friday at 14:00.',
+        }, null, id ? { url: '/sample.svg' } : null);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'announcement-choice-button';
+        const name = document.createElement('strong');
+        name.textContent = template.name;
+        const description = document.createElement('span');
+        description.className = 'hint';
+        description.textContent = template.description;
+        button.append(name, description);
+        button.addEventListener('click', () => {
+            const index = project.items.indexOf(selectedItem());
+            insertItem({
+                kind: 'announcement',
+                announcementTemplate: id || null,
+                title: '',
+                message: '',
+                seconds: defaultDuration,
+            }, index + 1);
+            announcementDialog.close();
+            $('item-title').focus();
+        });
+        card.append(preview, button);
+        $('announcement-choices').append(card);
+    }
+}
+
 function appendLocalSlides() {
     const { items } = project;
     const localSlides = ['traffic', 'weather'].map(kind => items.find(item => item.kind === kind)
@@ -580,7 +657,12 @@ function releaseMediaPreview() {
 function showMediaPreview() {
     $('insert-media').disabled = !pendingMedia;
     $('media-caption').textContent = pendingMedia ? pendingMedia.name : 'Preview at TV proportions.';
-    drawScreen(mediaPreview, pendingMedia, pendingMedia);
+    const announcement = mediaMode === 'background' ? selectedItem() : null;
+    if (pendingMedia && announcementTemplateId(announcement)) {
+        drawScreen(mediaPreview, announcement, null, pendingMedia);
+    } else {
+        drawScreen(mediaPreview, pendingMedia, pendingMedia);
+    }
 }
 
 function showMediaDialog(mode) {
@@ -750,11 +832,9 @@ $('clear-background').addEventListener('click', () => {
     markDirty();
     renderInspector();
 });
-$('add-announcement').addEventListener('click', () => {
-    const index = project.items.indexOf(selectedItem());
-    insertItem({ kind: 'announcement', title: '', message: '', seconds: defaultDuration }, index + 1);
-    $('item-title').focus();
-});
+renderAnnouncementTemplates();
+$('add-announcement').addEventListener('click', () => announcementDialog.showModal());
+$('cancel-announcement').addEventListener('click', () => announcementDialog.close());
 $('add-local-slides').addEventListener('click', appendLocalSlides);
 $('move-up').addEventListener('click', () => moveSelected(-1));
 $('move-down').addEventListener('click', () => moveSelected(1));
@@ -772,6 +852,7 @@ $('fullscreen-preview').addEventListener('click', async () => {
     }
 });
 projectName.addEventListener('input', markDirty);
+announcementTemplateInput.addEventListener('change', event => editSelected('announcementTemplate', event.target.value || null));
 $('item-title').addEventListener('input', event => editSelected('title', event.target.value));
 $('item-message').addEventListener('input', event => editSelected('message', event.target.value));
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));

@@ -7,6 +7,7 @@ const myTvCode = document.querySelector('#my-tv-code');
 const myTvStatus = document.querySelector('#my-tv-status');
 const announcement = document.querySelector('#announcement');
 const announcementLabel = document.querySelector('#announcement-label');
+const announcementLogo = document.querySelector('#announcement-logo');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -205,6 +206,19 @@ function showSlide(index) {
   if (!localInfo.hidden) {
     updateLocalInfo(slide.kind);
   } else if (slide.kind === 'announcement') {
+    const template = slide.announcementTemplate;
+    const branded = template === 'eltra' || template === 'vanwees';
+    announcement.classList.toggle('announcement-template', branded);
+    announcement.toggleAttribute('data-dense', branded && ((slide.title?.length || 0) > 60 || (slide.message?.length || 0) > 240));
+    announcementLogo.hidden = !branded;
+    if (branded) {
+      announcement.dataset.template = template;
+      announcementLogo.src = '/player/brands/' + template + '.svg';
+      announcementLogo.alt = template === 'eltra' ? 'Eltra' : 'Van Wees';
+    } else {
+      delete announcement.dataset.template;
+      announcementLogo.removeAttribute('src');
+    }
     title.textContent = slide.title;
     message.textContent = slide.message;
     background.hidden = !slide.backgroundUrl;

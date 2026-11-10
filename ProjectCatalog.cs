@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 internal sealed partial class PlaylistStore
 {
     private const string SampleAssetId = "sample-illustration";
@@ -209,8 +211,15 @@ internal sealed partial class PlaylistStore
             throw new ArgumentException("Enter an announcement title or message. Use up to 100 characters for the title and 500 for the message.");
         }
 
+        var template = item.AnnouncementTemplate switch
+        {
+            null or "" => null,
+            "eltra" or "vanwees" => item.AnnouncementTemplate,
+            _ => throw new ArgumentException("Choose a supported announcement template.")
+        };
         var background = string.IsNullOrEmpty(item.BackgroundAssetId) ? null : RequireAsset(project, item.BackgroundAssetId, "image").Id;
-        return new ProjectItem(item.Id, "announcement", title, message, seconds, BackgroundAssetId: background);
+        return new ProjectItem(item.Id, "announcement", title, message, seconds, BackgroundAssetId: background,
+            AnnouncementTemplate: template);
     }
 
     private static bool IsLocalSlide(string kind) => kind is "traffic" or "weather";
@@ -249,7 +258,7 @@ internal sealed partial class PlaylistStore
         var background = FindAsset(project, item.BackgroundAssetId);
         return new PlaybackItem(item.Kind, item.Title, item.Message, item.Seconds,
             asset is null ? null : AssetUrl(asset, "/api/player/media"), asset?.Name,
-            background is null ? null : AssetUrl(background, "/api/player/media"));
+            background is null ? null : AssetUrl(background, "/api/player/media"), item.AnnouncementTemplate);
     }
 
     private static object ProjectDetail(MediaProject project) => new
@@ -313,7 +322,8 @@ internal sealed partial class PlaylistStore
 internal sealed record ProjectCreate(string? Name);
 internal sealed record ProjectEdit(string? Name, ProjectItem?[]? Items);
 internal sealed record ProjectItem(string Id, string Kind, string? Title = null, string? Message = null, int? Seconds = null,
-    string? AssetId = null, string? BackgroundAssetId = null);
+    string? AssetId = null, string? BackgroundAssetId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null);
 internal sealed record ProjectAsset(string Id, string Kind, string Name, string ContentType);
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);
 internal sealed record ProjectMediaFile(string Path, string ContentType);
@@ -321,4 +331,5 @@ internal sealed record MediaProject(string Id, string Name, DateTimeOffset Updat
 internal sealed record ProjectCatalog(MediaProject[] Saved, ProjectPublication? Active = null);
 internal sealed record ProjectPublication(string ProjectId, string Name, PlaybackItem[] Items, ProjectAsset[] Media);
 internal sealed record PlaybackItem(string Kind, string? Title = null, string? Message = null, int? Seconds = null,
-    string? Url = null, string? Name = null, string? BackgroundUrl = null);
+    string? Url = null, string? Name = null, string? BackgroundUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnnouncementTemplate = null);

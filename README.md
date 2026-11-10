@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.2.1 and the player agent source is version 1.2.3.
+The controller source is version 1.3.0 and the player agent source is version 1.2.4.
 
 ## Run on Windows
 
@@ -16,8 +16,10 @@ dotnet run --no-launch-profile
 
 1. Open [the controller](http://127.0.0.1:5080/). Select an existing project or choose **New** under **Projects**.
 2. Use **Add media** to preview a file and choose where it goes in the loop. Photos can be PNG, JPEG, GIF, or WebP up to 5 MiB. MP4 clips up to 100 MiB play to the end.
-3. Use **Add announcement** for text slides. Select any item to see its **Slide preview** and settings, including the optional image background for announcements. Use **Move up** and **Move down** to adjust the order.
+3. Use **Add announcement** and choose **Classic**, **Eltra**, or **Van Wees**. The branded layouts include the company logos. Edit the title, message, and timing in **Slide settings** and optionally add an image. Change **Announcement template** later to keep the same content in a different layout. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
+
+Refresh a browser player after upgrading the controller to load the new announcement styles. Installed players need agent 1.2.4 or newer to render the branded layouts. Older agents play the announcement using the classic layout.
 
 ## Open the player on the mini PC
 

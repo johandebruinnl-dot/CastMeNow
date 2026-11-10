@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cast Me Now Player</title>
   <link rel="stylesheet" href="/player/player.css">
+  <link rel="stylesheet" href="/player/announcement-templates.css">
   <script src="/player/player.js" defer></script>
 </head>
 <body>
@@ -18,12 +19,13 @@
       </div>
     </section>
     <section class="announcement" id="announcement" hidden>
-      <img class="announcement-background" id="announcement-background" alt="" hidden>
-      <div class="announcement-content">
-        <p class="eyebrow" id="announcement-label">Announcement</p>
-        <h1 id="title"></h1>
-        <p id="message"></p>
+      <img class="announcement-background announcement-template-image" id="announcement-background" alt="" hidden>
+      <div class="announcement-content announcement-template-copy">
+        <p class="eyebrow announcement-template-label" id="announcement-label">Announcement</p>
+        <h1 class="announcement-template-title" id="title"></h1>
+        <p class="announcement-template-message" id="message"></p>
       </div>
+      <img class="announcement-template-logo" id="announcement-logo" alt="" hidden>
     </section>
     <section class="local-info" id="local-info" hidden>
       <div class="local-content">
