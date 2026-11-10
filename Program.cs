@@ -4,16 +4,23 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Hosting.WindowsServices;
 
 const long maxMultipartRequestBytes = 110L * 1024 * 1024;
+const string serviceName = "CastMeNow";
 const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
 const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 
+var isWindowsService = WindowsServiceHelpers.IsWindowsService();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+    ContentRootPath = isWindowsService ? AppContext.BaseDirectory : null
 });
-builder.Services.AddWindowsService(options => options.ServiceName = "CastMeNow");
+if (isWindowsService)
+{
+    // The launcher reads this file to resume the service with the same data path and listener.
+    builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
+}
+builder.Services.AddWindowsService(options => options.ServiceName = serviceName);
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 {
     builder.WebHost.UseUrls("http://127.0.0.1:5080");
@@ -21,6 +28,24 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 
 var dataDirectory = builder.Configuration["CASTMENOW_DATA_DIR"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+var pauseFile = Path.Combine(dataDirectory, "controller-paused");
+if (isWindowsService && File.Exists(pauseFile))
+{
+    // Acknowledge the service start and stop cleanly without binding any HTTP endpoints.
+    var pausedBuilder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+    {
+        ContentRootPath = AppContext.BaseDirectory
+    });
+    pausedBuilder.Services.AddWindowsService(options => options.ServiceName = serviceName);
+    var pausedHost = pausedBuilder.Build();
+    var lifetime = pausedHost.Services.GetRequiredService<IHostApplicationLifetime>();
+    using var stopOnStart = lifetime.ApplicationStarted.Register(lifetime.StopApplication);
+    await pausedHost.RunAsync();
+    return;
+}
+
+var canShutDown = isWindowsService && builder.Configuration.GetValue<bool>("CASTMENOW_MANAGED_SHUTDOWN");
+var pauseGate = new object();
 builder.Services.Configure<FormOptions>(options =>
 {
     options.MultipartBodyLengthLimit = Video.MaxBytes;
@@ -74,6 +99,36 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/controller", () => GetControllerView(store.GetControllerState()));
+app.MapGet("/api/controller/service", () => new { canShutDown = canShutDown && !File.Exists(pauseFile) });
+app.MapPost("/api/controller/shutdown", (HttpContext context) =>
+{
+    if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (!canShutDown)
+    {
+        return Results.Conflict(new { error = "This controller was started without the Cast Me Now launcher." });
+    }
+
+    try
+    {
+        lock (pauseGate)
+        {
+            if (!File.Exists(pauseFile)) JsonStateFile.Write(pauseFile, true);
+        }
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+    {
+        app.Logger.LogError(exception, "Could not save the controller shutdown state.");
+        return Results.Json(new { error = "The controller could not save its shutdown state." },
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
+
+    context.Response.OnCompleted(() =>
+    {
+        app.Lifetime.StopApplication();
+        return Task.CompletedTask;
+    });
+    return Results.NoContent();
+});
 app.MapPut("/api/controller/address", (HttpRequest request, ControllerAddressEdit edit) =>
     Handle(() => Results.Ok(controllerSettings.Update(edit, request))));
 app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
@@ -162,7 +217,7 @@ tvPlayer.MapPost("/check-in", (HttpContext context, PlayerCheckIn checkIn) => Ha
         : Results.Unauthorized();
 }));
 
-app.Run();
+await app.RunAsync();
 
 async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, CancellationToken cancellationToken)
 {

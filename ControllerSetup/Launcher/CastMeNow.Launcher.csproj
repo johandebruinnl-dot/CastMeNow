@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>../app.manifest</ApplicationManifest>
+    <DebugType>embedded</DebugType>
+    <Product>Cast Me Now</Product>
+    <Description>Open Cast Me Now</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../WindowsApp.cs" Link="WindowsApp.cs" />
+  </ItemGroup>
+</Project>

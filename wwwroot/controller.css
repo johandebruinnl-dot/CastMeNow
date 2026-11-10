@@ -414,6 +414,8 @@ input[type="file"] { margin-bottom: 0.25rem; font-size: 0.8rem; }
 .button.quiet:hover { background: #edf2e9; }
 .button.quiet.remove { color: #9f3938; }
 .button.quiet.remove:hover { background: #fceeee; }
+.button.danger { border-color: #c98683; color: #9f3938; background: var(--surface); }
+.button.danger:hover { background: #fceeee; border-color: #9f3938; }
 .button.masthead-button { color: var(--accent-dark); border-color: #b8ccbe; background: #f2f7f2; }
 .button.masthead-button:hover { background: var(--accent-light); }
 .button.compact { min-height: 2.1rem; padding: 0.35rem 0.57rem; font-size: 0.79rem; }
@@ -422,6 +424,9 @@ input[type="file"] { margin-bottom: 0.25rem; font-size: 0.8rem; }
 .device-panel, .settings-panel { margin-top: 1rem; padding: 1.15rem 1.2rem; scroll-margin-top: 1rem; }
 .device-panel h2, .settings-panel h2 { margin-bottom: 0.5rem; }
 .settings-panel form { max-width: 38rem; }
+.controller-service { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 0.85rem; }
+.controller-service .hint, #controller-stopped p { margin-top: 0.35rem; }
+.controller-service .inline-actions { margin-top: 0.65rem; }
 .agent-setup {
     display: flex;
     justify-content: space-between;

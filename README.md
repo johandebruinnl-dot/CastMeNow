@@ -2,13 +2,13 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.2.0 and the player agent source is version 1.2.3.
+The controller source is version 1.2.1 and the player agent source is version 1.2.3.
 
 ## Run on Windows
 
-For automatic startup before sign-in, use the [Windows controller service](docs/windows-controller-service.md). Open the editor from **Open Cast Me Now** in Start after installation.
+Run `CastMeNow.Setup.exe` to install the controller on Windows x64 and open the editor. After installation, choose **Cast Me Now** from Start. To stop it deliberately, use **Settings → Controller service → Shut down controller** in the editor. Open **Cast Me Now** from Start again to resume. See the [Windows installation guide](docs/windows-controller-service.md) for setup and upgrades.
 
-From the project folder, run this with the .NET 10 SDK. If the SDK is portable, use the full path to its `dotnet.exe`.
+To run from source, use the .NET 10 SDK from the project folder. If the SDK is portable, use the full path to its `dotnet.exe`.
 
 ```powershell
 dotnet run --no-launch-profile

@@ -36,6 +36,8 @@ let pendingMedia = null;
 let pendingObjectUrl = null;
 let savedControllerAddress = '';
 let savingControllerAddress = false;
+let shuttingDown = false;
+let deliveryTimer;
 
 const deviceDetails = $('device-details');
 const deviceEmpty = $('device-empty');
@@ -395,6 +397,63 @@ $('controller-address-form').addEventListener('submit', async event => {
     }
 });
 
+const shutdownDialog = $('shutdown-dialog');
+const shutdownError = $('shutdown-error');
+const shutdownCancel = $('cancel-shutdown');
+const shutdownConfirm = $('confirm-shutdown');
+
+async function loadControllerService() {
+    try {
+        const { canShutDown } = await requestState('/api/controller/service');
+        $('controller-service').hidden = canShutDown !== true;
+    } catch {
+        // Leave service controls hidden when the capability is unavailable.
+    }
+}
+
+$('shutdown-controller').addEventListener('click', () => {
+    shutdownError.textContent = '';
+    $('shutdown-unsaved').hidden = !dirty && !deviceEdits.size && addressInput.value === savedControllerAddress;
+    shutdownDialog.showModal();
+});
+shutdownCancel.addEventListener('click', () => shutdownDialog.close());
+shutdownDialog.addEventListener('cancel', event => {
+    if (shuttingDown) event.preventDefault();
+});
+$('shutdown-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (shuttingDown) return;
+    if (busy || savingControllerAddress || deviceFields.disabled) {
+        shutdownError.textContent = 'Wait for the current operation to finish, then try again.';
+        return;
+    }
+
+    shuttingDown = true;
+    activityRevision++;
+    shutdownError.textContent = '';
+    shutdownConfirm.textContent = 'Shutting down…';
+    shutdownConfirm.disabled = true;
+    shutdownCancel.disabled = true;
+    try {
+        await requestState('/api/controller/shutdown', undefined, 'POST');
+        clearInterval(deliveryTimer);
+        dirty = false;
+        shutdownDialog.close();
+        $('controller-header').hidden = true;
+        $('projects').hidden = true;
+        const stopped = $('controller-stopped');
+        stopped.hidden = false;
+        stopped.focus();
+    } catch (error) {
+        shutdownError.textContent = 'Could not confirm shutdown. ' + error.message;
+    } finally {
+        shuttingDown = false;
+        shutdownConfirm.textContent = 'Shut down controller';
+        shutdownConfirm.disabled = false;
+        shutdownCancel.disabled = false;
+    }
+});
+
 function showDelivery({ published, player, devices: registered = [], controllerAddress }) {
     showControllerAddress(controllerAddress);
     showPublished(published);
@@ -412,7 +471,7 @@ function showDelivery({ published, player, devices: registered = [], controllerA
 }
 
 async function refreshDelivery() {
-    if (refreshing || busy || deviceFields.disabled || savingControllerAddress) {
+    if (refreshing || busy || deviceFields.disabled || savingControllerAddress || shuttingDown) {
         return;
     }
     refreshing = true;
@@ -906,8 +965,9 @@ async function initialize() {
             }
         });
     } finally {
-        setInterval(refreshDelivery, 8000);
+        deliveryTimer = setInterval(refreshDelivery, 8000);
     }
 }
 
 initialize();
+loadControllerService();

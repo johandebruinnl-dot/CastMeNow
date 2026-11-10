@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>../app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <DebugType>embedded</DebugType>
+    <Product>Cast Me Now</Product>
+    <Description>Install and start Cast Me Now</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../WindowsApp.cs" Link="WindowsApp.cs" />
+    <EmbeddedResource Include="$(ControllerPackage)" LogicalName="CastMeNow.ControllerPackage.zip" Condition="'$(ControllerPackage)' != ''" />
+  </ItemGroup>
+</Project>

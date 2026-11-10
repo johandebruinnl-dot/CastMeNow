@@ -8,7 +8,7 @@
     <script src="/controller.js" defer></script>
 </head>
 <body>
-    <header class="masthead">
+    <header class="masthead" id="controller-header">
         <div class="masthead-content">
             <a class="wordmark" href="#projects" aria-label="Cast Me Now projects">
                 <span class="brand-mark" aria-hidden="true">
@@ -30,7 +30,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.2.0">v1.2.0</span>
+                    <span class="controller-version" aria-label="Controller version 1.2.1">v1.2.1</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -229,8 +229,35 @@
                 <p id="controller-address-feedback" class="feedback" role="status"></p>
                 <p id="controller-address-error" class="error" role="alert"></p>
             </form>
+            <div id="controller-service" class="controller-service" hidden>
+                <h3>Controller service</h3>
+                <p class="hint">Shut down the controller until you open Cast Me Now from Windows Start.</p>
+                <div class="inline-actions">
+                    <button class="button danger" id="shutdown-controller" type="button">Shut down controller</button>
+                </div>
+            </div>
         </section>
     </main>
+
+    <main id="controller-stopped" hidden tabindex="-1" aria-labelledby="controller-stopped-heading">
+        <section class="panel settings-panel">
+            <h1 id="controller-stopped-heading">Controller shut down</h1>
+            <p>To start it again, open <strong>Cast Me Now</strong> from Windows Start.</p>
+        </section>
+    </main>
+
+    <dialog id="shutdown-dialog" aria-labelledby="shutdown-heading" aria-describedby="shutdown-description">
+        <form id="shutdown-form" class="dialog-body">
+            <h2 id="shutdown-heading">Shut down controller?</h2>
+            <p id="shutdown-description" class="hint">Displays will stop receiving updates. The controller stays off after a reboot until you open Cast Me Now from Windows Start.</p>
+            <p id="shutdown-unsaved" class="hint" hidden>Save your changes before shutting down if you want to keep them.</p>
+            <p class="error" id="shutdown-error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-shutdown" type="button" autofocus>Cancel</button>
+                <button class="button danger" id="confirm-shutdown" type="submit">Shut down controller</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog id="pair-tv-dialog" aria-labelledby="pair-tv-heading">
         <form id="pair-tv-form" class="dialog-body">
