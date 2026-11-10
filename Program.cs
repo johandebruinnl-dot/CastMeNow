@@ -1,13 +1,19 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Hosting.WindowsServices;
 
 const long maxMultipartRequestBytes = 110L * 1024 * 1024;
 const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
 const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+});
+builder.Services.AddWindowsService(options => options.ServiceName = "CastMeNow");
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 {
     builder.WebHost.UseUrls("http://127.0.0.1:5080");
@@ -22,6 +28,7 @@ builder.Services.Configure<FormOptions>(options =>
 });
 var store = new PlaylistStore(dataDirectory);
 var devices = new DeviceRegistry(dataDirectory);
+var controllerSettings = new ControllerSettings(dataDirectory);
 var feedConfiguration = new ConfigurationBuilder()
     .SetBasePath(Path.GetFullPath(dataDirectory))
     .AddJsonFile("feed-settings.json", optional: true)
@@ -37,9 +44,10 @@ app.Use(async (context, next) =>
     var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath or linuxAgentDownloadPath);
     var isPlayerPath = path.StartsWithSegments("/player")
         || path.StartsWithSegments("/api/player")
+        || string.Equals(path.Value?.TrimEnd('/'), "/mytv", StringComparison.OrdinalIgnoreCase)
         || string.Equals(path.Value, "/sample.svg", StringComparison.OrdinalIgnoreCase);
 
-    if (!isPlayerPath && !isAgentDownload && !IsLocalOperator(context))
+    if (!isPlayerPath && !isAgentDownload && !IsLocalOperator(context, controllerSettings.Read().Address))
     {
         if (isRead && path.Value == "/")
         {
@@ -49,7 +57,7 @@ app.Use(async (context, next) =>
         }
 
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
-        await context.Response.WriteAsync("Open the controller on the Windows host at http://127.0.0.1:5080. The TV uses /player/.");
+        await context.Response.WriteAsync("Open the controller editor on the Windows host. The TV uses /player/.");
         return;
     }
 
@@ -66,6 +74,9 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/controller", () => GetControllerView(store.GetControllerState()));
+app.MapPut("/api/controller/address", (HttpRequest request, ControllerAddressEdit edit) =>
+    Handle(() => Results.Ok(controllerSettings.Update(edit, request))));
+app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
 app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
     () => AgentDownload("update-windows-x64.msi", "application/octet-stream",
         downloadName: "CastMeNow.PlayerAgent-win-x64.msi", fallbackFileName: "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"));
@@ -109,16 +120,7 @@ app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides) =>
         device?.Country);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
-{
-    var device = devices.Find(deviceId);
-    var (weather, traffic) = store.GetPublishedLocalSlides();
-    if (string.IsNullOrEmpty(device?.Country) || string.IsNullOrEmpty(device.PostalCode) || (!weather && !traffic))
-    {
-        return new LocalizedFeedSnapshot(null, null, null);
-    }
-
-    return await feeds.GetAsync(device.Country, device.PostalCode, cancellationToken, includeWeather: weather, includeTraffic: traffic);
-});
+    await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
 app.MapGet("/api/player/image/{id}", (string id) => Image(store.GetPublishedImage(id)));
 app.MapMethods("/api/player/video/{id}", ["GET", "HEAD"], (string id) => VideoFile(store.GetVideoPath(id, published: true)));
 app.MapMethods("/api/player/media/{id}", ["GET", "HEAD"], (string id) => ProjectMedia(store.GetPublishedProjectMedia(id)));
@@ -135,7 +137,43 @@ app.MapPost("/api/player/check-in", (HttpContext context, PlayerCheckIn checkIn)
         : Results.NotFound(new { error = "Player not registered." });
 }));
 
+var tvPairing = new MyTvPairing(devices);
+app.MapGet("/mytv", () => Results.File(Path.Combine(app.Environment.WebRootPath, "player", "index.html"),
+    "text/html; charset=utf-8"));
+app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval approval) =>
+    HasEditorHeader(context.Request) ? tvPairing.Approve(context, approval.Code) : Results.StatusCode(StatusCodes.Status403Forbidden));
+
+var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
+tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
+tvPlayer.MapGet("/loop", (HttpContext context) => tvPairing.FindDevice(context.Request) is { } tv
+    ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country))
+    : Results.Unauthorized());
+tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
+    tvPairing.FindDevice(context.Request) is { } tv
+        ? Results.Ok(await GetPlayerLocalInfo(tv, cancellationToken))
+        : Results.Unauthorized());
+tvPlayer.MapPost("/check-in", (HttpContext context, PlayerCheckIn checkIn) => Handle(() =>
+{
+    if (tvPairing.FindDevice(context.Request) is not { } tv) return Results.Unauthorized();
+
+    store.CheckIn(checkIn.Version, browserOnly: false);
+    return devices.CheckIn(checkIn with { DeviceId = tv.DeviceId }, PeerAddress(context)?.ToString(), isTv: true)
+        ? Results.NoContent()
+        : Results.Unauthorized();
+}));
+
 app.Run();
+
+async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, CancellationToken cancellationToken)
+{
+    var (weather, traffic) = store.GetPublishedLocalSlides();
+    if (string.IsNullOrEmpty(device?.Country) || string.IsNullOrEmpty(device.PostalCode) || (!weather && !traffic))
+    {
+        return new LocalizedFeedSnapshot(null, null, null);
+    }
+
+    return await feeds.GetAsync(device.Country, device.PostalCode, cancellationToken, includeWeather: weather, includeTraffic: traffic);
+}
 
 async Task<IResult> Save(HttpRequest request, bool publish)
 {
@@ -247,7 +285,8 @@ object GetControllerView(ControllerState state)
     var latestPlayer = latestRegistered is not null && (state.Player is null || latestRegistered.LastSeenAt > state.Player.LastSeenAt)
         ? new PlayerStatus(latestRegistered.Version!.Value, latestRegistered.LastSeenAt)
         : state.Player;
-    return new { state.Draft, state.Published, Player = latestPlayer, Devices = registered };
+    return new { state.Draft, state.Published, Player = latestPlayer, Devices = registered,
+        ControllerAddress = controllerSettings.Read().Address };
 }
 
 static IResult Handle(Func<IResult> action)
@@ -287,17 +326,25 @@ static IResult AgentUpdate(string fileName)
     return File.Exists(path) ? Results.File(path, "application/json") : Results.NotFound();
 }
 
-static bool IsLocalOperator(HttpContext context)
+static bool IsLocalOperator(HttpContext context, string? configuredAddress)
 {
     var address = PeerAddress(context);
+    if (address is null) return false;
+
     var host = context.Request.Host.Host;
-    var isLocalHost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+    var isLoopbackHost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
         || (IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip));
-    return address is not null && IPAddress.IsLoopback(address) && isLocalHost;
+    var isLoopbackPeer = IPAddress.IsLoopback(address);
+    if (isLoopbackPeer && isLoopbackHost) return true;
+
+    // The configured origin is an editor entry point only when the connection comes from this host.
+    return (isLoopbackPeer || address.Equals(UnmapAddress(context.Connection.LocalIpAddress)))
+        && Uri.TryCreate(configuredAddress, UriKind.Absolute, out var origin)
+        && string.Equals(context.Request.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(host, HostString.FromUriComponent(origin).Host, StringComparison.OrdinalIgnoreCase)
+        && (context.Request.Host.Port ?? (context.Request.IsHttps ? 443 : 80)) == origin.Port;
 }
 
-static IPAddress? PeerAddress(HttpContext context)
-{
-    var address = context.Connection.RemoteIpAddress;
-    return address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4() : address;
-}
+static IPAddress? PeerAddress(HttpContext context) => UnmapAddress(context.Connection.RemoteIpAddress);
+
+static IPAddress? UnmapAddress(IPAddress? address) => address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4() : address;

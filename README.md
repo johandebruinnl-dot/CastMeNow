@@ -2,9 +2,11 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.1.8 and the player agent source is version 1.2.3.
+The controller source is version 1.2.0 and the player agent source is version 1.2.3.
 
 ## Run on Windows
+
+For automatic startup before sign-in, use the [Windows controller service](docs/windows-controller-service.md). Open the editor from **Open Cast Me Now** in Start after installation.
 
 From the project folder, run this with the .NET 10 SDK. If the SDK is portable, use the full path to its `dotnet.exe`.
 
@@ -39,7 +41,7 @@ The repository contains the source and setup guides. Versioned controller builds
 
 ## Boot the GMKtec NucBox G5 from USB
 
-Use controller 1.1.8 with the Debian 13.7 Live x64 image and player agent 1.2.3. The image uses a configured controller LAN address and port. Start the controller at that address and connect the G5 to the trusted network by Ethernet. See the [live USB build guide](LiveUsb/README.md) to build an image for another controller address.
+Use the Debian 13.7 Live x64 image with player agent 1.2.3. The image uses a configured controller LAN address and port. Start the controller at that address and connect the G5 to the trusted network by Ethernet. See the [live USB build guide](LiveUsb/README.md) to build an image for another controller address.
 
 1. In Rufus, select the USB stick and the live image. Check the selected drive before clicking **Start** because writing the image erases it. Choose **Write in DD Image mode** when prompted and wait for Rufus to finish. DD mode writes the settings partition along with the boot image.
 2. Insert the stick in the G5. Press **F7** at startup to open the one-time boot menu and select the USB’s **UEFI** entry. The five-second GRUB countdown starts Debian Live, and Cast Me Now opens full-screen when it reaches the controller.
@@ -72,7 +74,7 @@ An amber warning triangle marks each reported traffic incident. The player measu
 
 For Dutch road numbers, named exits or junctions, and approximate kilometer markers, place the DBF tables from the [NDW VILD downloads](https://opendata.ndw.nu/) in the data directory under `Vild`. Keep the table version in each filename, such as `VILD6.14.A.dbf`. The controller shows details when they can be resolved from a table that matches the incident reference.
 
-## Planned work
+## Pilot setup guides
 
 - [My TV activation](docs/my-tv-pairing.md)
 - [Controller DNS address](docs/controller-address.md)

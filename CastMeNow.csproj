@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.1.8</Version>
+    <Version>1.2.0</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);App_Data/**;PlayerAgent/**;releases/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);App_Data/**;PlayerAgent/**;ScreenSaver/**;releases/**</DefaultItemExcludes>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
+  </ItemGroup>
   <ItemGroup>
     <Content Include="PlayerAgent/dist/update-windows-x64.msi"
              Condition="Exists('PlayerAgent/dist/update-windows-x64.msi')"

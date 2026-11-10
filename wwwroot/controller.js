@@ -8,6 +8,10 @@ const newProjectForm = $('new-project-form');
 const mediaForm = $('media-form');
 const previewScreen = $('preview-screen');
 const mediaPreview = $('media-preview');
+const addressInput = $('controller-address');
+const addressFields = $('controller-address-fields');
+const addressFeedback = $('controller-address-feedback');
+const addressError = $('controller-address-error');
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const kindLabel = { announcement: 'Announcement', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
@@ -30,6 +34,8 @@ let refreshing = false;
 let mediaMode = 'insert';
 let pendingMedia = null;
 let pendingObjectUrl = null;
+let savedControllerAddress = '';
+let savingControllerAddress = false;
 
 const deviceDetails = $('device-details');
 const deviceEmpty = $('device-empty');
@@ -356,7 +362,41 @@ function showPublished(published) {
         : 'No loop published yet';
 }
 
-function showDelivery({ published, player, devices: registered = [] }) {
+function showControllerAddress(address, resetInput = false) {
+    const value = address ?? '';
+    if (resetInput || addressInput.value === savedControllerAddress) {
+        addressInput.value = value;
+    }
+    savedControllerAddress = value;
+    for (const link of document.querySelectorAll('a[data-controller-path]')) {
+        link.href = value + link.dataset.controllerPath;
+    }
+    $('open-controller-address').hidden = !value;
+    addressFields.disabled = false;
+}
+
+$('controller-address-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    activityRevision++;
+    savingControllerAddress = true;
+    addressFields.disabled = true;
+    addressFeedback.textContent = 'Saving controller address…';
+    addressError.textContent = '';
+    try {
+        const { address } = await requestState('/api/controller/address', { address: addressInput.value }, 'PUT');
+        showControllerAddress(address, true);
+        addressFeedback.textContent = address ? 'Controller address saved.' : 'Controller address cleared.';
+    } catch (error) {
+        addressFeedback.textContent = '';
+        addressError.textContent = error.message;
+    } finally {
+        savingControllerAddress = false;
+        addressFields.disabled = false;
+    }
+});
+
+function showDelivery({ published, player, devices: registered = [], controllerAddress }) {
+    showControllerAddress(controllerAddress);
     showPublished(published);
     const onlineCount = registered.filter(isOnline).length;
     let status = 'Awaiting player';
@@ -372,7 +412,7 @@ function showDelivery({ published, player, devices: registered = [] }) {
 }
 
 async function refreshDelivery() {
-    if (refreshing || busy || deviceFields.disabled) {
+    if (refreshing || busy || deviceFields.disabled || savingControllerAddress) {
         return;
     }
     refreshing = true;
@@ -777,6 +817,33 @@ function showDevices(values = []) {
 
     showSelectedDevice();
 }
+
+const pairTvDialog = $('pair-tv-dialog');
+const pairTvCode = $('pair-tv-code');
+const pairTvError = $('pair-tv-error');
+const pairTvSubmit = $('submit-pair-tv');
+
+$('pair-tv').addEventListener('click', () => {
+    pairTvCode.value = '';
+    pairTvError.textContent = '';
+    $('pair-tv-feedback').textContent = '';
+    pairTvDialog.showModal();
+});
+$('cancel-pair-tv').addEventListener('click', () => pairTvDialog.close());
+$('pair-tv-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    pairTvSubmit.disabled = true;
+    pairTvError.textContent = '';
+    try {
+        await requestState('/api/controller/pair-tv', { code: pairTvCode.value });
+        pairTvDialog.close();
+        $('pair-tv-feedback').textContent = 'TV approved. It will appear here when it connects.';
+    } catch (error) {
+        pairTvError.textContent = error.message;
+    } finally {
+        pairTvSubmit.disabled = false;
+    }
+});
 
 deviceSelect.addEventListener('change', () => {
     deviceFeedback.textContent = '';

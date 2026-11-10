@@ -10,6 +10,13 @@
 <body>
   <main class="stage" aria-label="Cast Me Now playlist">
     <p class="waiting" id="waiting" role="status">Connecting to Cast Me Now…</p>
+    <section class="my-tv" id="my-tv" aria-labelledby="my-tv-heading" hidden>
+      <div>
+        <h1 id="my-tv-heading">My TV</h1>
+        <p id="my-tv-code" class="my-tv-code" aria-live="polite" hidden></p>
+        <p id="my-tv-status" role="status">Connecting to Cast Me Now…</p>
+      </div>
+    </section>
     <section class="announcement" id="announcement" hidden>
       <img class="announcement-background" id="announcement-background" alt="" hidden>
       <div class="announcement-content">

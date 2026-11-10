@@ -35,8 +35,21 @@ internal sealed class DeviceRegistry
             var device = devices.TryGetValue(id, out var existing)
                 ? existing with { MachineName = machineName, OperatingSystem = operatingSystem }
                 : new RegisteredDevice(id, machineName, operatingSystem, DateTimeOffset.UtcNow);
+            if (device.IsTv) throw new ArgumentException("This player uses My TV pairing.");
             Save(WithConnection(device, ipAddress, registration.DisplayModel, registration.ActiveWidth,
                 registration.ActiveHeight, registration.AgentVersion));
+        }
+    }
+
+    public void RegisterTv(string id, string? ipAddress)
+    {
+        lock (gate)
+        {
+            if (!devices.ContainsKey(id))
+            {
+                Save(new RegisteredDevice(id, $"My TV ({id[^4..]})", "TV browser", DateTimeOffset.UtcNow,
+                    IpAddress: ipAddress, IsTv: true));
+            }
         }
     }
 
@@ -74,17 +87,18 @@ internal sealed class DeviceRegistry
         }
     }
 
-    public RegisteredDevice? Find(string? deviceId)
+    public RegisteredDevice? Find(string? deviceId, bool isTv = false)
     {
         if (string.IsNullOrEmpty(deviceId)) return null;
 
         lock (gate)
         {
-            return devices.GetValueOrDefault(deviceId);
+            var device = devices.GetValueOrDefault(deviceId);
+            return device?.IsTv == isTv ? device : null;
         }
     }
 
-    public bool CheckIn(PlayerCheckIn checkIn, string? ipAddress)
+    public bool CheckIn(PlayerCheckIn checkIn, string? ipAddress, bool isTv = false)
     {
         var id = ValidateId(checkIn.DeviceId);
         ValidateDimensions(checkIn.ScreenWidth, checkIn.ScreenHeight, "Screen");
@@ -96,7 +110,7 @@ internal sealed class DeviceRegistry
 
         lock (gate)
         {
-            if (!devices.TryGetValue(id, out var device)) return false;
+            if (!devices.TryGetValue(id, out var device) || device.IsTv != isTv) return false;
 
             var connected = WithConnection(device, ipAddress, checkIn.DisplayModel, checkIn.ActiveWidth,
                 checkIn.ActiveHeight, checkIn.AgentVersion);
@@ -191,4 +205,4 @@ internal sealed record RegisteredDevice(string DeviceId, string MachineName, str
     int? ScreenWidth = null, int? ScreenHeight = null, int? ViewportWidth = null, int? ViewportHeight = null,
     double? DevicePixelRatio = null, string? IpAddress = null, string? DisplayModel = null,
     int? ActiveWidth = null, int? ActiveHeight = null, int RotationDegrees = 0, long LocationRevision = 0,
-    string? AgentVersion = null);
+    string? AgentVersion = null, bool IsTv = false);

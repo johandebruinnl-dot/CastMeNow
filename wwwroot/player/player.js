@@ -1,5 +1,10 @@
 const stage = document.querySelector('.stage');
 const waiting = document.querySelector('#waiting');
+const isMyTv = /^\/mytv\/?$/i.test(window.location.pathname);
+const playerApi = isMyTv ? '/api/player/mytv' : '/api/player';
+const myTv = document.querySelector('#my-tv');
+const myTvCode = document.querySelector('#my-tv-code');
+const myTvStatus = document.querySelector('#my-tv-status');
 const announcement = document.querySelector('#announcement');
 const announcementLabel = document.querySelector('#announcement-label');
 const background = document.querySelector('#announcement-background');
@@ -167,7 +172,7 @@ function updateFullscreenLabel() {
 }
 
 function conditionLabel(condition, fallback) {
-  if (language === 'nl') return Object.hasOwn(dutchConditions, condition) ? dutchConditions[condition] : fallback;
+  if (language === 'nl') return Object.prototype.hasOwnProperty.call(dutchConditions, condition) ? dutchConditions[condition] : fallback;
   return condition || fallback;
 }
 
@@ -228,7 +233,7 @@ function updateLocalInfo(kind) {
 
   const requestedAt = performance.now();
   localInfoRequestedAt = requestedAt;
-  const request = fetch('/api/player/local-info', { signal: AbortSignal.timeout(8000) })
+  const request = fetch(`${playerApi}/local-info`, { signal: timeoutSignal(8000) })
     .then(async response => {
       if (!response.ok) return null;
       const data = await response.json();
@@ -438,13 +443,21 @@ async function prepareImages(nextSlides) {
   const prepared = new Map();
   try {
     for (const url of urls) {
-      const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(url, { signal: timeoutSignal(8000) });
       if (!response.ok) throw new Error('A playlist image could not be downloaded.');
       const objectUrl = URL.createObjectURL(await response.blob());
       prepared.set(url, objectUrl);
       const image = new Image();
-      image.src = objectUrl;
-      await image.decode();
+      if (typeof image.decode === 'function') {
+        image.src = objectUrl;
+        await image.decode();
+      } else {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = objectUrl;
+        });
+      }
     }
   } catch (error) {
     for (const objectUrl of prepared.values()) URL.revokeObjectURL(objectUrl);
@@ -466,9 +479,69 @@ async function activateLoop(loop) {
   showSlide(0);
 }
 
+function timeoutSignal(milliseconds) {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(milliseconds);
+  }
+  if (typeof AbortController === 'undefined') return undefined;
+
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(), milliseconds);
+  return controller.signal;
+}
+
+async function startMyTv() {
+  if (!navigator.cookieEnabled) {
+    myTvStatus.textContent = 'Allow cookies in the TV browser, then reopen My TV.';
+    return;
+  }
+
+  let retrySeconds = 3;
+  try {
+    const response = await fetch(`${playerApi}/session`, {
+      method: 'POST',
+      headers: { 'X-CastMeNow-TV': '1' },
+      signal: timeoutSignal(8000),
+    });
+    if (response.status === 204) {
+      myTv.hidden = true;
+      waiting.hidden = false;
+      checkForUpdate();
+      return;
+    }
+    if (response.status === 429) {
+      retrySeconds = Math.max(retrySeconds, Number(response.headers.get('Retry-After')) || 0);
+      if (myTvCode.hidden) myTvStatus.textContent = (await response.json()).error;
+    } else if (response.ok) {
+      const { code } = await response.json();
+      if (myTvCode.textContent !== code) myTvCode.textContent = code;
+      myTvCode.hidden = false;
+      const instructions = 'On the Windows controller, open Registered players → Pair TV and enter this code.';
+      if (myTvStatus.textContent !== instructions) myTvStatus.textContent = instructions;
+    } else {
+      throw new Error('My TV session is unavailable.');
+    }
+  } catch {
+    myTvStatus.textContent = 'Waiting for the Cast Me Now controller. Retrying…';
+  }
+
+  window.setTimeout(startMyTv, retrySeconds * 1000);
+}
+
 async function checkForUpdate() {
   try {
-    const response = await fetch('/api/player/loop?localSlides=true', { signal: AbortSignal.timeout(8000) });
+    const response = await fetch(`${playerApi}/loop?localSlides=true`, { signal: timeoutSignal(8000) });
+    if (isMyTv && response.status === 401) {
+      if (activeVersion !== undefined) {
+        window.location.reload();
+      } else {
+        myTvCode.hidden = true;
+        myTvStatus.textContent = 'This browser could not save the pairing. Allow cookies, then reopen My TV.';
+        waiting.hidden = true;
+        myTv.hidden = false;
+      }
+      return;
+    }
     if (!response.ok) throw new Error('The controller is unavailable.');
 
     const loop = await response.json();
@@ -496,7 +569,7 @@ async function checkForUpdate() {
 
   if (activeVersion !== undefined) {
     try {
-      await fetch('/api/player/check-in', {
+      await fetch(`${playerApi}/check-in`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -507,7 +580,7 @@ async function checkForUpdate() {
           viewportHeight: window.innerHeight,
           devicePixelRatio: window.devicePixelRatio
         }),
-        signal: AbortSignal.timeout(4000)
+        signal: timeoutSignal(4000)
       });
     } catch {
       // The active loop keeps playing while the network is unavailable.
@@ -537,4 +610,10 @@ if (document.fullscreenEnabled) {
   document.addEventListener('fullscreenchange', updateFullscreenLabel);
 }
 
-checkForUpdate();
+if (isMyTv) {
+  waiting.hidden = true;
+  myTv.hidden = false;
+  startMyTv();
+} else {
+  checkForUpdate();
+}

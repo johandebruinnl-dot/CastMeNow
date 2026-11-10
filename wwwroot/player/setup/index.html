@@ -11,6 +11,7 @@
         .brand { margin: 0 0 0.75rem; font-weight: 650; }
         li { margin: 0.35rem 0; }
         a { color: #2649ae; }
+        pre { overflow-x: auto; padding: 0.6rem; background: white; border: 1px solid #aeb9cc; border-radius: 0.3rem; }
         label { display: block; margin: 1.5rem 0 0.3rem; font-weight: 650; }
         input { box-sizing: border-box; width: 100%; padding: 0.5rem; color: inherit; background: white; border: 1px solid #aeb9cc; border-radius: 0.3rem; font: inherit; }
     </style>
@@ -19,7 +20,7 @@
     <main>
         <p class="brand">Cast Me Now</p>
         <h1>Player setup</h1>
-        <p>Open the Windows MSI to install the player. For the Windows ZIP or Linux archive, extract the download and follow the included README.</p>
+        <p>Download the player for your device. For the Windows ZIP or Linux archive, extract it and follow the included README using the controller address below.</p>
         <ul>
             <li><a href="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a></li>
             <li><a href="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a></li>
@@ -27,10 +28,27 @@
         </ul>
         <label for="controller-address">Controller address</label>
         <input id="controller-address" type="text" readonly placeholder="Use the address in your browser">
-        <p><a href="/player/">Open browser player</a></p>
+        <p>To install the Windows MSI using this address, run this from the download folder under the account that runs the player.</p>
+        <pre><code id="windows-msi-command"></code></pre>
+        <p><a href="/player/">Open browser player</a> · <a href="/mytv">My TV pairing</a></p>
     </main>
     <script>
-        document.querySelector('#controller-address').value = window.location.origin;
+        var addressInput = document.getElementById('controller-address');
+        function showAddress(address) {
+            addressInput.value = address;
+            document.getElementById('windows-msi-command').textContent =
+                'msiexec.exe /i "CastMeNow.PlayerAgent-win-x64.msi" CONTROLLERURL="' + address + '"';
+        }
+        showAddress(window.location.origin);
+        fetch('/api/player/controller-address').then(function (response) {
+            return response.ok ? response.json() : null;
+        }).then(function (settings) {
+            if (!settings || !settings.address) return;
+            showAddress(settings.address);
+            Array.prototype.forEach.call(document.querySelectorAll('main a'), function (link) {
+                link.href = settings.address + link.getAttribute('href');
+            });
+        }).catch(function () {});
     </script>
 </body>
 </html>

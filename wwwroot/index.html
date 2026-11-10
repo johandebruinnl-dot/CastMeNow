@@ -19,8 +19,9 @@
             <nav class="top-nav" aria-label="Controller sections">
                 <a href="#projects">Projects</a>
                 <a href="#registered-players">Players &amp; downloads</a>
+                <a href="#controller-settings">Settings</a>
             </nav>
-            <a class="button masthead-button" href="/player/" target="_blank" rel="noopener">Open TV player <span aria-hidden="true">↗</span></a>
+            <a class="button masthead-button" href="/player/" data-controller-path="/player/" target="_blank" rel="noopener">Open TV player <span aria-hidden="true">↗</span></a>
         </div>
     </header>
 
@@ -29,7 +30,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.1.8">v1.1.8</span>
+                    <span class="controller-version" aria-label="Controller version 1.2.0">v1.2.0</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -143,18 +144,24 @@
 
         <section class="panel device-panel" id="registered-players" aria-labelledby="devices-heading">
             <h2 id="devices-heading">Registered players</h2>
+            <div class="inline-actions">
+                <button class="button secondary" id="pair-tv" type="button">Pair TV</button>
+                <a class="button quiet" id="mytv-link" href="/mytv" data-controller-path="/mytv" target="_blank" rel="noopener">Open My TV</a>
+            </div>
+            <p id="pair-tv-feedback" class="feedback" role="status"></p>
             <div class="agent-setup">
                 <div>
                     <h3>Download a player agent</h3>
                     <p class="hint">On the display PC, open the Windows MSI to install, or extract a portable bundle and follow its included guide.</p>
                 </div>
                 <div class="agent-downloads" aria-label="Player agent packages">
-                    <a href="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
-                    <a href="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
-                    <a href="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
+                    <a href="/player/setup/" data-controller-path="/player/setup/">Player setup</a>
+                    <a href="/api/controller/agent-downloads/windows-msi" data-controller-path="/api/controller/agent-downloads/windows-msi" download>Windows x64 (MSI)</a>
+                    <a href="/api/controller/agent-downloads/windows-x64" data-controller-path="/api/controller/agent-downloads/windows-x64" download>Windows x64 (ZIP)</a>
+                    <a href="/api/controller/agent-downloads/linux-x64" data-controller-path="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a>
                 </div>
             </div>
-            <p id="device-empty" class="hint">Installed players appear here when they connect to this controller.</p>
+            <p id="device-empty" class="hint">Paired TVs and installed players appear here when they connect to this controller.</p>
             <div id="device-details" hidden>
                 <label for="device-select">Player</label>
                 <select id="device-select"></select>
@@ -207,7 +214,37 @@
                 </div>
             </div>
         </section>
+        <section class="panel settings-panel" id="controller-settings" aria-labelledby="settings-heading">
+            <h2 id="settings-heading">Settings</h2>
+            <form id="controller-address-form">
+                <fieldset id="controller-address-fields" disabled>
+                    <label for="controller-address">Controller address</label>
+                    <p id="controller-address-hint" class="hint">Enter a DNS name, LAN IP, or full HTTP(S) address. Leave it blank to use the browser’s current address for player links.</p>
+                    <input id="controller-address" type="text" maxlength="300" autocomplete="off" spellcheck="false" placeholder="http://castmenow.example.com:5080" aria-describedby="controller-address-hint">
+                    <div class="inline-actions">
+                        <button class="button secondary" type="submit">Save controller address</button>
+                        <a class="button quiet" id="open-controller-address" href="/" data-controller-path="/" target="_blank" rel="noopener" hidden>Open editor at saved address <span aria-hidden="true">↗</span></a>
+                    </div>
+                </fieldset>
+                <p id="controller-address-feedback" class="feedback" role="status"></p>
+                <p id="controller-address-error" class="error" role="alert"></p>
+            </form>
+        </section>
     </main>
+
+    <dialog id="pair-tv-dialog" aria-labelledby="pair-tv-heading">
+        <form id="pair-tv-form" class="dialog-body">
+            <h2 id="pair-tv-heading">Pair TV</h2>
+            <p class="hint">Open My TV in the TV browser and enter the code displayed on the screen.</p>
+            <label for="pair-tv-code">Pairing code</label>
+            <input id="pair-tv-code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" autofocus>
+            <p class="error" id="pair-tv-error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-pair-tv" type="button">Cancel</button>
+                <button class="button primary" id="submit-pair-tv" type="submit">Approve TV</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog id="project-dialog" aria-labelledby="new-project-heading">
         <form id="new-project-form" class="dialog-body">
