@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.6.0 and the player agent source is version 1.3.3.
+The controller source is version 1.6.1 and the player agent source is version 1.3.3.
 
 ## Run on Windows
 
@@ -30,6 +30,8 @@ Choose **Event** to add a date, time, location, and description. **New Employee*
 Set the Event details or employee story to 90–175% of the default size. Installed players need agent 1.3.1 for these size controls.
 
 Use **Delete project** to remove the selected saved project after confirming. Publish a different project before deleting the one currently on air.
+
+In **Registered Players**, select a retired device and choose **Remove player**. This also unpairs a TV. An installed agent can register again if it reconnects.
 
 Use **Export project** to download the current draft as a widescreen PDF or PowerPoint. Each page uses the slide’s appearance from the editor. Video appears as a still, and traffic and weather show their location setup messages.
 

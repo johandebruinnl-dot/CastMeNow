@@ -1474,7 +1474,29 @@ deviceEditor.addEventListener('input', () => {
     deviceError.textContent = '';
 });
 
-deviceEditor.addEventListener('submit', async (event) => {
+async function runDeviceAction(progress, action) {
+    if (deviceFields.disabled) return false;
+
+    activityRevision++;
+    deviceFields.disabled = true;
+    deviceSelect.disabled = true;
+    deviceFeedback.textContent = progress;
+    deviceError.textContent = '';
+
+    try {
+        deviceFeedback.textContent = await action();
+        return true;
+    } catch (error) {
+        deviceFeedback.textContent = '';
+        deviceError.textContent = error.message;
+        return false;
+    } finally {
+        deviceFields.disabled = false;
+        deviceSelect.disabled = false;
+    }
+}
+
+deviceEditor.addEventListener('submit', async event => {
     event.preventDefault();
     const id = deviceSelect.value;
     const payload = {
@@ -1485,23 +1507,33 @@ deviceEditor.addEventListener('submit', async (event) => {
         notes: deviceInputs.notes.value.trim(),
     };
 
-    activityRevision++;
-    deviceFields.disabled = true;
-    deviceSelect.disabled = true;
-    deviceFeedback.textContent = 'Saving player settings…';
-    deviceError.textContent = '';
-
-    try {
+    await runDeviceAction('Saving player settings…', async () => {
         const updated = await requestState(`/api/controller/devices/${encodeURIComponent(id)}`, payload, 'PUT');
         deviceEdits.delete(id);
         showDevices(devices.map(device => device.deviceId === id ? updated : device));
-        deviceFeedback.textContent = 'Player settings saved.';
-    } catch (error) {
-        deviceFeedback.textContent = '';
-        deviceError.textContent = error.message;
-    } finally {
-        deviceFields.disabled = false;
-        deviceSelect.disabled = false;
+        return 'Player settings saved.';
+    });
+});
+
+$('remove-player').addEventListener('click', async () => {
+    const device = devices.find(item => item.deviceId === deviceSelect.value);
+    if (!device || deviceFields.disabled) return;
+
+    const id = device.deviceId;
+    const name = device.friendlyName || device.machineName;
+    const consequence = device.isTv
+        ? 'This will unpair the TV from this controller.'
+        : 'If the player is still running, it can register again.';
+    if (!window.confirm(`Remove “${name}” from registered players? ${consequence}`)) return;
+
+    const removed = await runDeviceAction('Removing player…', async () => {
+        await requestState(`/api/controller/devices/${encodeURIComponent(id)}`, undefined, 'DELETE');
+        deviceEdits.delete(id);
+        showDevices(devices.filter(item => item.deviceId !== id));
+        return `Removed “${name}”.`;
+    });
+    if (removed) {
+        (devices.length ? deviceSelect : $('pair-tv')).focus();
     }
 });
 

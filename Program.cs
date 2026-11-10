@@ -244,6 +244,9 @@ app.MapPost("/api/player/check-in", (HttpContext context, PlayerCheckIn checkIn)
 }));
 
 var tvPairing = new MyTvPairing(devices);
+app.MapDelete("/api/controller/devices/{id}", (HttpRequest request, string id) => !HasEditorHeader(request)
+    ? Results.StatusCode(StatusCodes.Status403Forbidden)
+    : Handle(() => tvPairing.RemovePlayer(id) ? Results.NoContent() : Results.NotFound(new { error = "Player not registered." })));
 app.MapGet("/mytv", () => Results.File(Path.Combine(app.Environment.WebRootPath, "player", "index.html"),
     "text/html; charset=utf-8"));
 app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval approval) =>

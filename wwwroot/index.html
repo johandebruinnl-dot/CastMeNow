@@ -37,7 +37,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.6.0">v1.6.0</span>
+                    <span class="controller-version" aria-label="Controller version 1.6.1">v1.6.1</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -297,10 +297,11 @@
 
                             <label for="device-notes">Notes <span class="hint">(optional)</span></label>
                             <textarea id="device-notes" rows="3" maxlength="500"></textarea>
-                            <button class="button secondary" type="submit">Save player settings</button>
+                            <div class="inline-actions">
+                                <button class="button secondary" type="submit">Save player settings</button>
+                                <button class="button danger" id="remove-player" type="button">Remove player</button>
+                            </div>
                         </fieldset>
-                        <p id="device-feedback" class="feedback" role="status"></p>
-                        <p id="device-error" class="error" role="alert"></p>
                     </form>
 
                     <dl class="device-health" aria-label="Player check-in details">
@@ -319,6 +320,8 @@
                     </dl>
                 </div>
             </div>
+            <p id="device-feedback" class="feedback" role="status"></p>
+            <p id="device-error" class="error" role="alert"></p>
         </section>
     </main>
 

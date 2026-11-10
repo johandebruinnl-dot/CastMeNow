@@ -98,6 +98,18 @@ internal sealed class DeviceRegistry
         }
     }
 
+    public bool Remove(string deviceId)
+    {
+        var id = ValidateId(deviceId);
+        lock (gate)
+        {
+            var updated = new Dictionary<string, RegisteredDevice>(devices);
+            if (!updated.Remove(id)) return false;
+            Commit(updated);
+            return true;
+        }
+    }
+
     public bool CheckIn(PlayerCheckIn checkIn, string? ipAddress, bool isTv = false)
     {
         var id = ValidateId(checkIn.DeviceId);
@@ -151,9 +163,14 @@ internal sealed class DeviceRegistry
     private RegisteredDevice Save(RegisteredDevice device)
     {
         var updated = new Dictionary<string, RegisteredDevice>(devices) { [device.DeviceId] = device };
+        Commit(updated);
+        return device;
+    }
+
+    private void Commit(Dictionary<string, RegisteredDevice> updated)
+    {
         JsonStateFile.Write(stateFile, updated);
         devices = updated;
-        return device;
     }
 
     private static string ValidateId(string? id)

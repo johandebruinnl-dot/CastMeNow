@@ -26,6 +26,19 @@ internal sealed class MyTvPairing(DeviceRegistry devices)
             : null;
     }
 
+    public bool RemovePlayer(string deviceId)
+    {
+        lock (gate)
+        {
+            if (!devices.Remove(deviceId)) return false;
+
+            var approvals = pending.Where(entry => entry.Value.Credential is { } credential && DeviceId(credential) == deviceId)
+                .Select(entry => entry.Key).ToArray();
+            foreach (var token in approvals) pending.Remove(token);
+            return true;
+        }
+    }
+
     public IResult Session(HttpContext context, string? ipAddress)
     {
         if (context.Request.Headers["X-CastMeNow-TV"] != "1")
