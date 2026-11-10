@@ -20,6 +20,9 @@ const addressError = $('controller-address-error');
 const mediaStorageInput = $('media-storage-path');
 const mediaStorageFields = $('media-storage-fields');
 const backupButton = $('download-controller-backup');
+const publishButton = $('publish-project');
+const publishTarget = $('publish-target');
+const groupsPath = '/api/controller/groups';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
@@ -46,6 +49,8 @@ let projects = [];
 let project = null;
 let activeProjectId = null;
 let publishedVersion = 0;
+let publications = [];
+let publishTargetsKey = '';
 let selectedId = null;
 let dirty = false;
 let busy = false;
@@ -70,6 +75,12 @@ const deviceFields = $('device-fields');
 const deviceFeedback = $('device-feedback');
 const deviceError = $('device-error');
 const deviceOnline = $('device-online');
+const deviceGroup = $('device-group');
+const applyDeviceGroup = $('apply-device-group');
+const playerGroupControls = $('player-group-controls');
+const newPlayerGroup = $('new-player-group');
+const groupFeedback = $('player-groups-feedback');
+const groupError = $('player-groups-error');
 const deviceInputs = {
     friendlyName: $('device-name'),
     country: $('device-country'),
@@ -79,7 +90,13 @@ const deviceInputs = {
 };
 let devices = [];
 let deviceOptionsKey = '';
+let devicePublications = new Map();
+let groups = [];
+let groupsReady = false;
+let groupListKey = '';
+let groupOptionsKey = '';
 const deviceEdits = new Map();
+const deviceGroupEdits = new Map();
 
 async function requestState(path, body, method = body === undefined ? 'GET' : 'POST') {
     const options = { method, cache: 'no-store' };
@@ -102,6 +119,14 @@ async function requestState(path, body, method = body === undefined ? 'GET' : 'P
 
 function projectPath(id = project.id) {
     return '/api/controller/projects/' + encodeURIComponent(id);
+}
+
+function devicePath(id) {
+    return '/api/controller/devices/' + encodeURIComponent(id);
+}
+
+function playerGroupPath(id) {
+    return groupsPath + '/' + encodeURIComponent(id);
 }
 
 function selectedItem() {
@@ -158,7 +183,8 @@ function slideDuration(item) {
 }
 
 function renderProjects() {
-    const key = JSON.stringify([projects.map(({ id, name }) => [id, name]), project?.id, activeProjectId, busy]);
+    const publishedProjects = new Set(publications.map(publication => publication.projectId));
+    const key = JSON.stringify([projects.map(({ id, name }) => [id, name]), project?.id, activeProjectId, [...publishedProjects], busy]);
     if (key === projectListKey) {
         return;
     }
@@ -180,9 +206,9 @@ function renderProjects() {
 
         name.textContent = saved.name;
         detail.textContent = saved.id === activeProjectId
-            ? 'Published to all displays'
-            : 'Saved project';
-        if (saved.id === activeProjectId) {
+            ? (publications.length ? 'Default for other displays' : 'Published to all displays')
+            : publishedProjects.has(saved.id) ? 'Published to selected displays' : 'Saved project';
+        if (saved.id === activeProjectId || publishedProjects.has(saved.id)) {
             detail.className = 'project-live';
         }
         button.append(name, detail);
@@ -192,17 +218,69 @@ function renderProjects() {
     }));
 }
 
+function isProjectPublished(id) {
+    return id === activeProjectId || publications.some(publication => publication.projectId === id);
+}
+
 function updateProjectActions() {
     $('new-project').disabled = busy;
     $('project-workspace').inert = busy;
-    const isPublished = project?.id === activeProjectId;
+    const isPublished = project && isProjectPublished(project.id);
     $('delete-project').disabled = busy || !project || isPublished;
-    $('delete-project').title = isPublished ? 'Publish another project before deleting this one.' : '';
+    $('delete-project').title = isPublished ? 'Publish another project to the same destinations before deleting this one.' : '';
     $('export-project').disabled = busy || !project?.items.length;
     $('save-project').disabled = busy || !dirty;
-    $('publish-project').disabled = busy || !project?.items.length;
+    updatePublishButton();
     $('project-state').textContent = dirty ? 'Unsaved changes' : 'Saved project';
     $('project-state').dataset.state = dirty ? 'unsaved' : 'saved';
+}
+
+function updatePublishButton() {
+    const destination = selectedPublishTarget();
+    publishTarget.disabled = busy || !project?.items.length;
+    publishButton.disabled = publishTarget.disabled || !destination;
+    publishButton.setAttribute('aria-label', destination ? 'Publish to ' + destination.label : 'Choose a publish destination');
+}
+
+function selectedPublishTarget() {
+    const option = publishTarget.selectedOptions[0];
+    if (!option || option.disabled) return null;
+    const { targetType, targetId, targetName } = option.dataset;
+    if (targetType === 'all') return { body: { targetType }, label: 'all devices' };
+    return { body: { targetType, targetId }, label: `${targetType === 'group' ? 'group' : 'player'} “${targetName}”` };
+}
+
+function renderPublishTargets(registered) {
+    const destinations = [
+        ['Groups', 'group', groups.map(group => [group.id, group.name])],
+        ['Registered players', 'device', registered.map(device => [device.deviceId, deviceName(device)])],
+    ];
+    const key = JSON.stringify(destinations);
+    if (key === publishTargetsKey) return;
+    publishTargetsKey = key;
+
+    const selected = publishTarget.value;
+    const all = new Option('All devices', 'all');
+    all.dataset.targetType = 'all';
+    publishTarget.replaceChildren(all);
+    for (const [label, type, entries] of destinations) {
+        if (!entries.length) continue;
+        const list = document.createElement('optgroup');
+        list.label = label;
+        list.append(...entries.map(([id, name]) => {
+            const option = new Option(`${type === 'group' ? 'Group' : 'Player'} · ${name}`, type + ':' + id);
+            Object.assign(option.dataset, { targetType: type, targetId: id, targetName: name });
+            return option;
+        }));
+        publishTarget.append(list);
+    }
+    if (selected && !Array.from(publishTarget.options).some(option => option.value === selected)) {
+        const unavailable = new Option('Destination unavailable', selected);
+        unavailable.disabled = true;
+        publishTarget.prepend(unavailable);
+    }
+    publishTarget.value = selected || 'all';
+    updatePublishButton();
 }
 
 function markDirty() {
@@ -584,17 +662,19 @@ function updateSummary(summary) {
     projects = summary.projects;
     activeProjectId = summary.activeProjectId;
     publishedVersion = summary.publishedVersion;
+    publications = summary.publications ?? [];
     updateProjectActions();
     renderProjects();
 }
 
 function showPublished(published) {
     const liveProject = projects.find(saved => saved.id === activeProjectId);
-    if (liveProject || published) {
-        $('published-display').textContent = liveProject?.name ?? published.displayName;
+    if (liveProject || published || !publishedVersion) {
+        $('published-display').textContent = liveProject?.name ?? published?.displayName ?? 'Published loop';
     }
+    const scope = publications.length ? 'default for other displays' : 'all displays';
     $('published-status').textContent = publishedVersion
-        ? 'Version ' + publishedVersion + ' · all displays'
+        ? `Version ${publishedVersion} · ${scope}`
         : 'No loop published yet';
 }
 
@@ -780,6 +860,7 @@ $('shutdown-form').addEventListener('submit', async event => {
 function showDelivery({ published, player, devices: registered = [], controllerAddress }) {
     showControllerAddress(controllerAddress);
     showPublished(published);
+    renderPublishTargets(registered);
     const onlineCount = registered.filter(isOnline).length;
     let status = 'Awaiting player';
     if (registered.length) {
@@ -800,11 +881,13 @@ async function refreshDelivery() {
     refreshing = true;
     const revision = activityRevision;
     try {
-        const [state, summary] = await Promise.all([
+        const [state, summary, loadedGroups] = await Promise.all([
             requestState('/api/controller'),
             requestState('/api/controller/projects'),
+            requestState(groupsPath).catch(() => null),
         ]);
         if (revision === activityRevision) {
+            if (loadedGroups) groups = loadedGroups;
             updateSummary(summary);
             showDelivery(state);
         }
@@ -823,15 +906,32 @@ async function refreshRegisteredPlayers() {
     refreshing = true;
     const revision = activityRevision;
     try {
-        const state = await requestState('/api/controller');
-        if (revision === activityRevision) {
+        const [playerResult, groupResult] = await Promise.allSettled([
+            requestState('/api/controller'),
+            requestState(groupsPath),
+        ]);
+        if (revision !== activityRevision) return;
+
+        const playerLoadError = $('players-load-error');
+        if (playerResult.status === 'fulfilled') {
+            const state = playerResult.value;
             publishedVersion = state.published?.version ?? 0;
+            devicePublications = new Map((state.devicePublications ?? []).map(item => [item.deviceId, item.version]));
             showControllerAddress(state.controllerAddress);
             showDevices(state.devices);
-            $('players-load-error').textContent = '';
+            playerLoadError.textContent = '';
+        } else {
+            playerLoadError.textContent = 'Could not load registered players. ' + playerResult.reason.message;
         }
-    } catch (error) {
-        $('players-load-error').textContent = 'Could not load registered players. ' + error.message;
+
+        const groupLoadError = $('player-groups-load-error');
+        if (groupResult.status === 'fulfilled') {
+            showGroups(groupResult.value);
+            groupLoadError.textContent = '';
+        } else {
+            if (!groupsReady) $('player-groups-empty').hidden = true;
+            groupLoadError.textContent = 'Could not load player groups. ' + groupResult.reason.message;
+        }
     } finally {
         refreshing = false;
     }
@@ -1331,35 +1431,49 @@ for (const format of ['pdf', 'pptx']) {
     });
 }
 $('delete-project').addEventListener('click', () => {
-    if (!project || project.id === activeProjectId || busy) return;
+    if (!project || isProjectPublished(project.id) || busy) return;
     const { id, name } = project;
     if (window.confirm('Delete “' + name + '”? This cannot be undone.')) {
         workspaceAction(() => deleteProject(id));
     }
 });
-$('publish-project').addEventListener('click', () => {
-    if (!window.confirm('Publish this project to all displays?')) {
-        return;
-    }
+publishTarget.addEventListener('change', updatePublishButton);
+publishButton.addEventListener('click', () => {
+    const destination = selectedPublishTarget();
+    if (!destination) return;
+    const replacesScoped = destination.body.targetType === 'all' && publications.length
+        ? ' This replaces the publications for individual groups and players.' : '';
+    if (!window.confirm(`Publish this project to ${destination.label}?${replacesScoped}`)) return;
+
     workspaceAction(async () => {
         if (dirty) {
             await saveProject();
         }
-        const result = await requestState(projectPath() + '/publish', undefined, 'POST');
-        activeProjectId = result.projectId;
-        publishedVersion = result.version;
-        editorFeedback.textContent = 'Published version ' + result.version + ' to all displays.';
+        const result = await requestState(projectPath() + '/publish', destination.body);
+        if (result.targetType === 'all') {
+            activeProjectId = result.projectId;
+            publishedVersion = result.version;
+            publications = [];
+        } else {
+            publications = publications.filter(entry => entry.targetType !== result.targetType || entry.targetId !== result.targetId);
+            publications.push(result);
+        }
         showPublished();
+        editorFeedback.textContent = `Published version ${result.version} to ${destination.label}.`;
     });
 });
 window.addEventListener('beforeunload', event => {
-    if ($('controller-stopped').hidden && (dirty || deviceEdits.size || hasUnsavedSettings())) {
+    if ($('controller-stopped').hidden && (dirty || deviceEdits.size || deviceGroupEdits.size || hasUnsavedSettings())) {
         event.preventDefault();
         event.returnValue = '';
     }
 });
 function isOnline(device) {
     return Date.now() - Date.parse(device.lastSeenAt) < 30_000;
+}
+
+function deviceName(device) {
+    return device.friendlyName || device.machineName;
 }
 
 function formatDimensions(width, height) {
@@ -1402,8 +1516,9 @@ function showSelectedDevice() {
     deviceOnline.textContent = online ? 'Online' : 'Offline';
     deviceOnline.dataset.state = online ? 'current' : 'waiting';
     const reported = device.version ? `Reported version ${device.version}` : 'Awaiting playback';
-    document.querySelector('#device-version').textContent = publishedVersion
-        ? `${reported} · Published version ${publishedVersion}`
+    const effectiveVersion = devicePublications.get(device.deviceId) ?? publishedVersion;
+    document.querySelector('#device-version').textContent = effectiveVersion
+        ? `${reported} · Published version ${effectiveVersion}`
         : reported;
     document.querySelector('#device-machine-name').textContent = device.machineName || 'Not reported';
     document.querySelector('#device-os').textContent = device.operatingSystem || 'Not reported';
@@ -1414,6 +1529,7 @@ function showSelectedDevice() {
     document.querySelector('#device-screen').textContent = formatDimensions(device.screenWidth, device.screenHeight);
     document.querySelector('#device-viewport').textContent = formatDimensions(device.viewportWidth, device.viewportHeight);
     document.querySelector('#device-pixel-ratio').textContent = device.devicePixelRatio || 'Not reported';
+    showSelectedDeviceGroup(device.deviceId);
 }
 
 function showDevices(values = []) {
@@ -1422,7 +1538,7 @@ function showDevices(values = []) {
     deviceEmpty.hidden = !deviceDetails.hidden;
     const options = devices.map(device => [
         device.deviceId,
-        `${device.friendlyName || device.machineName} · ${isOnline(device) ? 'Online' : 'Offline'}`,
+        `${deviceName(device)} · ${isOnline(device) ? 'Online' : 'Offline'}`,
     ]);
     const optionsKey = JSON.stringify(options);
 
@@ -1436,6 +1552,69 @@ function showDevices(values = []) {
     }
 
     showSelectedDevice();
+}
+
+function showSelectedDeviceGroup(id) {
+    const assigned = groups.find(group => group.deviceIds.includes(id))?.id ?? '';
+    const selected = deviceGroupEdits.get(id) ?? assigned;
+    if (selected === assigned) deviceGroupEdits.delete(id);
+    deviceGroup.value = selected;
+    deviceGroup.disabled = !groupsReady || !groups.length;
+    applyDeviceGroup.disabled = deviceGroup.disabled || selected === assigned;
+}
+
+function showGroups(values) {
+    groups = values;
+    groupsReady = true;
+    newPlayerGroup.disabled = false;
+
+    const key = JSON.stringify(groups);
+    if (key !== groupListKey) {
+        groupListKey = key;
+        $('player-groups-list').replaceChildren(...groups.map(renderGroupRow));
+        const empty = $('player-groups-empty');
+        empty.textContent = 'No groups yet. Create a group, then assign players to it.';
+        empty.hidden = groups.length > 0;
+    }
+
+    const options = groups.map(group => [group.id, group.name]);
+    const optionsKey = JSON.stringify(options);
+    if (optionsKey !== groupOptionsKey) {
+        groupOptionsKey = optionsKey;
+        deviceGroup.replaceChildren(new Option('Ungrouped', ''), ...options.map(([id, name]) => new Option(name, id)));
+        for (const [id, groupId] of deviceGroupEdits) {
+            if (groupId && !options.some(([group]) => group === groupId)) deviceGroupEdits.delete(id);
+        }
+    }
+    if (deviceSelect.value) showSelectedDeviceGroup(deviceSelect.value);
+}
+
+function renderGroupRow(group) {
+    const row = document.createElement('li');
+    const details = document.createElement('div');
+    const name = document.createElement('strong');
+    const count = document.createElement('span');
+    const actions = document.createElement('div');
+    const rename = document.createElement('button');
+    const remove = document.createElement('button');
+    name.textContent = group.name;
+    count.className = 'hint';
+    count.textContent = group.deviceIds.length === 1 ? '1 player' : `${group.deviceIds.length} players`;
+    details.append(name, count);
+    actions.className = 'inline-actions';
+    rename.type = remove.type = 'button';
+    rename.className = 'button secondary compact';
+    rename.textContent = 'Rename';
+    rename.setAttribute('aria-label', 'Rename group ' + group.name);
+    rename.setAttribute('aria-haspopup', 'dialog');
+    rename.addEventListener('click', () => openPlayerGroup(group));
+    remove.className = 'button danger compact';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', 'Delete group ' + group.name);
+    remove.addEventListener('click', () => removePlayerGroup(group));
+    actions.append(rename, remove);
+    row.append(details, actions);
+    return row;
 }
 
 const pairTvDialog = $('pair-tv-dialog');
@@ -1479,32 +1658,35 @@ deviceSelect.addEventListener('change', () => {
     showSelectedDevice();
 });
 
-deviceEditor.addEventListener('input', () => {
+deviceEditor.addEventListener('input', event => {
+    if (event.target === deviceGroup) return;
     const values = Object.fromEntries(Object.entries(deviceInputs).map(([key, input]) => [key, input.value]));
     deviceEdits.set(deviceSelect.value, values);
     deviceFeedback.textContent = '';
     deviceError.textContent = '';
 });
 
-async function runDeviceAction(progress, action) {
+async function runDeviceAction(progress, action, feedback = deviceFeedback, errorOutput = deviceError) {
     if (deviceFields.disabled) return false;
 
     activityRevision++;
     deviceFields.disabled = true;
     deviceSelect.disabled = true;
-    deviceFeedback.textContent = progress;
-    deviceError.textContent = '';
+    playerGroupControls.disabled = true;
+    feedback.textContent = progress;
+    errorOutput.textContent = '';
 
     try {
-        deviceFeedback.textContent = await action();
+        feedback.textContent = await action();
         return true;
     } catch (error) {
-        deviceFeedback.textContent = '';
-        deviceError.textContent = error.message;
+        feedback.textContent = '';
+        errorOutput.textContent = error.message;
         return false;
     } finally {
         deviceFields.disabled = false;
         deviceSelect.disabled = false;
+        playerGroupControls.disabled = false;
     }
 }
 
@@ -1520,7 +1702,7 @@ deviceEditor.addEventListener('submit', async event => {
     };
 
     await runDeviceAction('Saving player settings…', async () => {
-        const updated = await requestState(`/api/controller/devices/${encodeURIComponent(id)}`, payload, 'PUT');
+        const updated = await requestState(devicePath(id), payload, 'PUT');
         deviceEdits.delete(id);
         showDevices(devices.map(device => device.deviceId === id ? updated : device));
         return 'Player settings saved.';
@@ -1532,16 +1714,20 @@ $('remove-player').addEventListener('click', async () => {
     if (!device || deviceFields.disabled) return;
 
     const id = device.deviceId;
-    const name = device.friendlyName || device.machineName;
+    const name = deviceName(device);
     const consequence = device.isTv
         ? 'This will unpair the TV from this controller.'
         : 'If the player is still running, it can register again.';
     if (!window.confirm(`Remove “${name}” from registered players? ${consequence}`)) return;
 
     const removed = await runDeviceAction('Removing player…', async () => {
-        await requestState(`/api/controller/devices/${encodeURIComponent(id)}`, undefined, 'DELETE');
+        await requestState(devicePath(id), undefined, 'DELETE');
         deviceEdits.delete(id);
+        deviceGroupEdits.delete(id);
         showDevices(devices.filter(item => item.deviceId !== id));
+        if (groupsReady) {
+            showGroups(groups.map(group => ({ ...group, deviceIds: group.deviceIds.filter(deviceId => deviceId !== id) })));
+        }
         return `Removed “${name}”.`;
     });
     if (removed) {
@@ -1549,14 +1735,102 @@ $('remove-player').addEventListener('click', async () => {
     }
 });
 
+deviceGroup.addEventListener('change', () => {
+    const id = deviceSelect.value;
+    deviceGroupEdits.set(id, deviceGroup.value);
+    deviceFeedback.textContent = '';
+    deviceError.textContent = '';
+    showSelectedDeviceGroup(id);
+});
+
+applyDeviceGroup.addEventListener('click', () => {
+    const id = deviceSelect.value;
+    const selected = deviceGroup.value || null;
+    const groupName = groups.find(group => group.id === selected)?.name;
+    runDeviceAction('Saving player group…', async () => {
+        await requestState(devicePath(id) + '/group', { groupId: selected }, 'PUT');
+        deviceGroupEdits.delete(id);
+        showGroups(groups.map(group => ({
+            ...group,
+            deviceIds: group.id === selected
+                ? [...new Set([...group.deviceIds, id])]
+                : group.deviceIds.filter(deviceId => deviceId !== id),
+        })));
+        return groupName ? `Player assigned to “${groupName}”.` : 'Player is now ungrouped.';
+    });
+});
+
+const groupDialog = $('player-group-dialog');
+const groupNameInput = $('player-group-name');
+const groupSave = $('save-player-group');
+const groupCancel = $('cancel-player-group');
+const groupFormError = $('player-group-form-error');
+let editingGroupId = null;
+
+function openPlayerGroup(group) {
+    if (playerGroupControls.disabled) return;
+    editingGroupId = group?.id ?? null;
+    $('player-group-dialog-heading').textContent = group ? 'Rename player group' : 'New player group';
+    groupNameInput.value = group?.name ?? '';
+    groupFormError.textContent = '';
+    groupError.textContent = '';
+    groupDialog.showModal();
+}
+
+async function removePlayerGroup(group) {
+    if (!window.confirm(`Delete group “${group.name}”? Its players will become ungrouped and the group publication will be removed.`)) return;
+
+    const removed = await runDeviceAction('Deleting group…', async () => {
+        await requestState(playerGroupPath(group.id), undefined, 'DELETE');
+        showGroups(groups.filter(item => item.id !== group.id));
+        return `Deleted group “${group.name}”.`;
+    }, groupFeedback, groupError);
+    if (removed) newPlayerGroup.focus();
+}
+
+newPlayerGroup.addEventListener('click', () => openPlayerGroup());
+groupCancel.addEventListener('click', () => groupDialog.close());
+groupDialog.addEventListener('cancel', event => {
+    if (groupSave.disabled) event.preventDefault();
+});
+$('player-group-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const name = groupNameInput.value.trim();
+    if (!name) {
+        groupFormError.textContent = 'Enter a group name.';
+        groupNameInput.focus();
+        return;
+    }
+
+    const id = editingGroupId;
+    groupSave.disabled = groupCancel.disabled = groupNameInput.disabled = true;
+    try {
+        const saved = await runDeviceAction('Saving group…', async () => {
+            const group = id
+                ? await requestState(playerGroupPath(id), { name }, 'PUT')
+                : await requestState(groupsPath, { name });
+            showGroups(id ? groups.map(item => item.id === id ? group : item) : [...groups, group]);
+            return id ? `Renamed group to “${group.name}”.` : `Created group “${group.name}”.`;
+        }, groupFeedback, groupFormError);
+        if (saved) {
+            groupDialog.close();
+            newPlayerGroup.focus();
+        }
+    } finally {
+        groupSave.disabled = groupCancel.disabled = groupNameInput.disabled = false;
+    }
+});
+
 async function initializeProjects() {
     renderAnnouncementTemplates();
     try {
         await workspaceAction(async () => {
-            const [state, summary] = await Promise.all([
+            const [state, summary, loadedGroups] = await Promise.all([
                 requestState('/api/controller'),
                 requestState('/api/controller/projects'),
+                requestState(groupsPath).catch(() => null),
             ]);
+            if (loadedGroups) groups = loadedGroups;
             updateSummary(summary);
             showDelivery(state);
 

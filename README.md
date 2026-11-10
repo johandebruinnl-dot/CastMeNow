@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.6.5. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
+The controller source is version 1.7.0. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
 
 ## Run on Windows
 
@@ -18,6 +18,8 @@ dotnet run --no-launch-profile
 2. Use **Add media** to preview a file and choose where it goes in the loop. Photos can be PNG, JPEG, GIF, or WebP up to 5 MiB. MP4 clips up to 100 MiB play to the end.
 3. Use **Add announcement** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
+
+Choose a group or a single player in the publish destination menu to send the project to those displays. Create groups and assign each player to a group under **Registered Players**. If a player has both a group and an individual publication, it shows the most recent one. Publishing to **All devices** resets the individual and group publications.
 
 On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, table position, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti and balloon animation.
 

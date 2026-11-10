@@ -43,10 +43,10 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.6.5">v1.6.5</span>
+                    <span class="controller-version" aria-label="Controller version 1.7.0">v1.7.0</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
-                <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
+                <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
             </div>
             <div class="delivery" aria-label="Published loop">
                 <span class="delivery-label">ON THE DISPLAYS</span>
@@ -85,7 +85,12 @@
                         <button class="button danger" id="delete-project" type="button">Delete project</button>
                         <button class="button secondary" id="export-project" type="button" aria-haspopup="dialog">Export project</button>
                         <button class="button secondary" id="save-project" type="button">Save project</button>
-                        <button class="button primary" id="publish-project" type="button">Publish to all devices</button>
+                        <div class="publish-split">
+                            <button class="button primary" id="publish-project" type="button" aria-label="Publish to all devices">Publish to</button>
+                            <select id="publish-target" aria-label="Publish destination">
+                                <option value="all" data-target-type="all">All devices</option>
+                            </select>
+                        </div>
                     </div>
                 </header>
                 <div class="action-feedback" aria-live="polite" id="project-feedback"></div>
@@ -307,6 +312,16 @@
                                 <button class="button secondary" type="submit">Save player settings</button>
                                 <button class="button danger" id="remove-player" type="button">Remove player</button>
                             </div>
+                            <div class="device-group">
+                                <label for="device-group">Player group</label>
+                                <div class="inline-actions">
+                                    <select id="device-group" aria-describedby="device-group-hint" disabled>
+                                        <option value="">Ungrouped</option>
+                                    </select>
+                                    <button class="button secondary" id="apply-device-group" type="button" disabled>Apply group</button>
+                                </div>
+                                <p id="device-group-hint" class="hint">Each player can belong to one group.</p>
+                            </div>
                         </fieldset>
                     </form>
 
@@ -328,6 +343,20 @@
             </div>
             <p id="device-feedback" class="feedback" role="status"></p>
             <p id="device-error" class="error" role="alert"></p>
+        </section>
+        <section class="panel device-panel" aria-labelledby="player-groups-heading">
+            <fieldset id="player-group-controls">
+                <div class="section-heading">
+                    <h2 id="player-groups-heading">Player groups</h2>
+                    <button class="button secondary compact" id="new-player-group" type="button" aria-haspopup="dialog" disabled>+ New group</button>
+                </div>
+                <p class="hint">Create groups to publish to several displays at once. Assign players in Player settings above.</p>
+                <ul class="player-groups" id="player-groups-list" aria-label="Player groups"></ul>
+                <p id="player-groups-empty" class="hint">Loading player groups…</p>
+            </fieldset>
+            <p id="player-groups-feedback" class="feedback" role="status"></p>
+            <p id="player-groups-error" class="error" role="alert"></p>
+            <p id="player-groups-load-error" class="error" role="alert"></p>
         </section>
     </main>
 
@@ -472,6 +501,19 @@
                 <button class="button primary" id="export-project-pptx" type="button">Export to PowerPoint</button>
             </div>
         </div>
+    </dialog>
+
+    <dialog id="player-group-dialog" aria-labelledby="player-group-dialog-heading">
+        <form id="player-group-form" class="dialog-body">
+            <h2 id="player-group-dialog-heading">New player group</h2>
+            <label for="player-group-name">Group name</label>
+            <input id="player-group-name" type="text" maxlength="80" autocomplete="off" required autofocus>
+            <p id="player-group-form-error" class="error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-player-group" type="button">Cancel</button>
+                <button class="button primary" id="save-player-group" type="submit">Save group</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog id="project-dialog" aria-labelledby="new-project-heading">

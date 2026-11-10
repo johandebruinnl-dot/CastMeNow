@@ -57,6 +57,7 @@ var app = builder.Build();
 var mediaStorage = new MediaStorageSettings(dataDirectory, app.Environment.WebRootPath);
 var store = new PlaylistStore(dataDirectory, mediaStorage.Open(app.Logger));
 var devices = new DeviceRegistry(dataDirectory);
+var playerTargetsGate = new object();
 var controllerSettings = new ControllerSettings(dataDirectory);
 var feedConfiguration = new ConfigurationBuilder()
     .SetBasePath(Path.GetFullPath(dataDirectory))
@@ -196,6 +197,27 @@ app.MapMethods("/api/controller/video/{id}", ["GET", "HEAD"], (string id) => Vid
 app.MapPut("/api/controller/devices/{id}", (string id, DeviceEdit edit) => Handle(() => devices.Update(id, edit) is { } device
     ? Results.Ok(device)
     : Results.NotFound(new { error = "Player not registered." })));
+app.MapPut("/api/controller/devices/{id}/group", (HttpRequest request, string id, PlayerGroupAssignment edit) =>
+    HandleEditor(request, () =>
+    {
+        lock (playerTargetsGate)
+        {
+            if (!IsRegisteredPlayer(id)) return Results.NotFound(new { error = "Player not registered." });
+            return store.AssignPlayerGroup(id, edit.GroupId) ? Results.NoContent()
+                : Results.NotFound(new { error = "Player group not found." });
+        }
+    }));
+
+var groups = app.MapGroup("/api/controller/groups");
+groups.MapGet("", () => store.GetPlayerGroups());
+groups.MapPost("", (HttpRequest request, PlayerGroupEdit edit) =>
+    HandleEditor(request, () => Results.Ok(store.CreatePlayerGroup(edit.Name))));
+groups.MapPut("/{id}", (HttpRequest request, string id, PlayerGroupEdit edit) =>
+    HandleEditor(request, () => store.RenamePlayerGroup(id, edit.Name) is { } updated ? Results.Ok(updated)
+        : Results.NotFound(new { error = "Player group not found." })));
+groups.MapDelete("/{id}", (HttpRequest request, string id) =>
+    HandleEditor(request, () => store.DeletePlayerGroup(id) ? Results.NoContent()
+        : Results.NotFound(new { error = "Player group not found." })));
 
 var projects = app.MapGroup("/api/controller/projects");
 projects.MapGet("", () => store.GetProjects());
@@ -212,7 +234,7 @@ projects.MapDelete("/{id}", (HttpContext context, string id) =>
         _ => Results.NotFound(new { error = "Project not found." })
     };
 });
-projects.MapPost("/{id}/publish", (string id, HttpRequest request) =>
+projects.MapPost("/{id}/publish", async (string id, HttpRequest request) =>
 {
     // JSON and a custom editor header both require a browser CORS preflight off-origin.
     if (!request.HasJsonContentType() && !HasEditorHeader(request))
@@ -220,7 +242,31 @@ projects.MapPost("/{id}/publish", (string id, HttpRequest request) =>
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     }
 
-    return Handle(() => ProjectResult(store.PublishProject(id)));
+    PublishTarget? target = null;
+    if (request.HasJsonContentType() && request.HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+    {
+        try
+        {
+            target = await request.ReadFromJsonAsync<PublishTarget>(request.HttpContext.RequestAborted);
+        }
+        catch (JsonException)
+        {
+            return Results.BadRequest(new { error = "Choose all devices, a player group, or one registered player." });
+        }
+    }
+
+    if (target?.TargetType is not (null or "all") && !HasEditorHeader(request))
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+    return Handle(() =>
+    {
+        lock (playerTargetsGate)
+        {
+            if (target is { TargetType: "device", TargetId: not null } && !IsRegisteredPlayer(target.TargetId))
+                return Results.NotFound(new { error = "Player not registered." });
+            return ProjectResult(store.PublishProject(id, target));
+        }
+    });
 });
 projects.MapPost("/{id}/media", (string id, HttpRequest request) => UploadProjectMedia(id, request));
 projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
@@ -232,7 +278,8 @@ app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birth
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
-        device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true);
+        device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true,
+        deviceId: device?.DeviceId);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -253,9 +300,15 @@ app.MapPost("/api/player/check-in", (HttpContext context, PlayerCheckIn checkIn)
 }));
 
 var tvPairing = new MyTvPairing(devices);
-app.MapDelete("/api/controller/devices/{id}", (HttpRequest request, string id) => !HasEditorHeader(request)
-    ? Results.StatusCode(StatusCodes.Status403Forbidden)
-    : Handle(() => tvPairing.RemovePlayer(id) ? Results.NoContent() : Results.NotFound(new { error = "Player not registered." })));
+app.MapDelete("/api/controller/devices/{id}", (HttpRequest request, string id) => HandleEditor(request, () =>
+{
+    lock (playerTargetsGate)
+    {
+        if (!tvPairing.RemovePlayer(id)) return Results.NotFound(new { error = "Player not registered." });
+        store.RemovePlayerTarget(id);
+        return Results.NoContent();
+    }
+}));
 app.MapGet("/mytv", () => Results.File(Path.Combine(app.Environment.WebRootPath, "player", "index.html"),
     "text/html; charset=utf-8"));
 app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval approval) =>
@@ -265,7 +318,7 @@ var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
 tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides) => tvPairing.FindDevice(context.Request) is { } tv
     ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
-        birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true))
+        birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv
@@ -285,7 +338,7 @@ await app.RunAsync();
 
 async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, CancellationToken cancellationToken)
 {
-    var (weather, traffic) = store.GetPublishedLocalSlides();
+    var (weather, traffic) = store.GetPublishedLocalSlides(device?.DeviceId);
     if (string.IsNullOrEmpty(device?.Country) || string.IsNullOrEmpty(device.PostalCode) || (!weather && !traffic))
     {
         return new LocalizedFeedSnapshot(null, null, null);
@@ -293,6 +346,8 @@ async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, C
 
     return await feeds.GetAsync(device.Country, device.PostalCode, cancellationToken, includeWeather: weather, includeTraffic: traffic);
 }
+
+bool IsRegisteredPlayer(string id) => devices.Snapshot().Any(device => device.DeviceId == id);
 
 async Task<IResult> Save(HttpRequest request, bool publish)
 {
@@ -404,8 +459,19 @@ object GetControllerView(ControllerState state)
     var latestPlayer = latestRegistered is not null && (state.Player is null || latestRegistered.LastSeenAt > state.Player.LastSeenAt)
         ? new PlayerStatus(latestRegistered.Version!.Value, latestRegistered.LastSeenAt)
         : state.Player;
-    return new { state.Draft, state.Published, Player = latestPlayer, Devices = registered,
-        ControllerAddress = controllerSettings.Read().Address };
+    return new
+    {
+        state.Draft,
+        state.Published,
+        Player = latestPlayer,
+        Devices = registered,
+        DevicePublications = registered.Select(device => new
+        {
+            device.DeviceId,
+            Version = store.GetEffectivePublicationVersion(device.DeviceId)
+        }).ToArray(),
+        ControllerAddress = controllerSettings.Read().Address
+    };
 }
 
 static IResult Handle(Func<IResult> action)
@@ -419,6 +485,10 @@ static IResult Handle(Func<IResult> action)
         return Results.BadRequest(new { error = exception.Message });
     }
 }
+
+static IResult HandleEditor(HttpRequest request, Func<IResult> action) => HasEditorHeader(request)
+    ? Handle(action)
+    : Results.StatusCode(StatusCodes.Status403Forbidden);
 
 static IResult Image(Photo? photo) => photo is null
     ? Results.NotFound()
@@ -466,3 +536,6 @@ static bool IsLocalOperator(HttpContext context, string? configuredAddress)
 static IPAddress? PeerAddress(HttpContext context) => UnmapAddress(context.Connection.RemoteIpAddress);
 
 static IPAddress? UnmapAddress(IPAddress? address) => address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4() : address;
+
+internal sealed record PlayerGroupEdit(string? Name);
+internal sealed record PlayerGroupAssignment(string? GroupId);

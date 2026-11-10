@@ -75,21 +75,23 @@ internal sealed partial class PlaylistStore
             var video = edit.RemoveVideo ? null : staged?.Video ?? state.Draft.Video;
             var draft = new LoopContent(displayName, title, message, edit.DurationSeconds, edit.PhotoFirst, photo, video);
             var published = publish
-                ? new PublishedPlaylist(state.Published.Version + 1, DateTimeOffset.UtcNow, draft)
+                ? new PublishedPlaylist(NextPublicationVersion(), DateTimeOffset.UtcNow, draft)
                 : state.Published;
             if (staged is not null) PersistVideo(staged);
-            var projects = publish ? Projects with { Active = null } : Projects;
+            var projects = publish ? CatalogForGlobalPublication(active: null) : Projects;
             Commit(new SavedState(draft, published, projects));
             return ControllerSnapshot();
         }
     }
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
-        bool birthdaySlides = false, bool eventEmployeeSlides = false)
+        bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null)
     {
         lock (gate)
         {
-            var active = Projects.Active;
+            var scoped = PublicationForDevice(deviceId);
+            var active = scoped?.Publication ?? Projects.Active;
+            var version = scoped?.Version ?? state.Published.Version;
             var dutch = country == "NL";
             if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
                 || (!eventEmployeeSlides && item.Kind is ("event" or "employee"))))
@@ -117,7 +119,7 @@ internal sealed partial class PlaylistStore
                 }
             }
 
-            return new { state.Published.Version, Content = content, Items = items, RotationDegrees = rotationDegrees,
+            return new { Version = version, Content = content, Items = items, RotationDegrees = rotationDegrees,
                 LocationRevision = locationRevision, Country = country };
         }
     }
@@ -149,11 +151,11 @@ internal sealed partial class PlaylistStore
             BackgroundUrl: item.BackgroundUrl, AnnouncementTemplate: item.AnnouncementTemplate);
     }
 
-    public (bool Weather, bool Traffic) GetPublishedLocalSlides()
+    public (bool Weather, bool Traffic) GetPublishedLocalSlides(string? deviceId = null)
     {
         lock (gate)
         {
-            var items = Projects.Active?.Items;
+            var items = (PublicationForDevice(deviceId)?.Publication ?? Projects.Active)?.Items;
             return (items?.Any(item => item.Kind == "weather") == true,
                 items?.Any(item => item.Kind == "traffic") == true);
         }
@@ -191,7 +193,8 @@ internal sealed partial class PlaylistStore
     {
         lock (gate)
         {
-            if (version < 1 || version > state.Published.Version)
+            var latest = browserOnly ? state.Published.Version : LatestPublicationVersion;
+            if (version < 1 || version > latest)
             {
                 throw new ArgumentException("Unknown playlist version.");
             }

@@ -17,7 +17,11 @@ internal sealed partial class PlaylistStore
                 Projects = Projects.Saved.OrderByDescending(project => project.UpdatedAt)
                     .Select(project => new { project.Id, project.Name, project.UpdatedAt }).ToArray(),
                 ActiveProjectId = Projects.Active?.ProjectId,
-                PublishedVersion = state.Published.Version
+                PublishedVersion = state.Published.Version,
+                Publications = ScopedPublications.Select(published => new
+                {
+                    published.TargetType, published.TargetId, published.Publication.ProjectId, published.Version
+                }).ToArray()
             };
         }
     }
@@ -67,7 +71,8 @@ internal sealed partial class PlaylistStore
         lock (gate)
         {
             if (FindProject(id) is null) return ProjectDeletion.Missing;
-            if (Projects.Active?.ProjectId == id) return ProjectDeletion.Published;
+            if (Projects.Active?.ProjectId == id || ScopedPublications.Any(published => published.Publication.ProjectId == id))
+                return ProjectDeletion.Published;
 
             var saved = Projects.Saved.Where(project => project.Id != id).ToArray();
             Commit(state with { Projects = Projects with { Saved = saved } });
@@ -105,12 +110,13 @@ internal sealed partial class PlaylistStore
         }
     }
 
-    public object? PublishProject(string id)
+    public object? PublishProject(string id, PublishTarget? target = null)
     {
         lock (gate)
         {
             var project = FindProject(id);
             if (project is null) return null;
+            var (targetType, targetId) = ValidatePublishTarget(target);
             if (project.Items.Length == 0) throw new ArgumentException("Add at least one item to the loop before publishing.");
 
             var assetIds = project.Items.SelectMany(item => new[] { item.AssetId, item.BackgroundAssetId }).ToHashSet();
@@ -119,9 +125,22 @@ internal sealed partial class PlaylistStore
             if (missing is not null) throw new ArgumentException($"Upload {missing.Name} again before publishing.");
 
             var active = new ProjectPublication(id, project.Name, project.Items.Select(item => Playback(project, item)).ToArray(), media);
-            var published = state.Published with { Version = state.Published.Version + 1, PublishedAt = DateTimeOffset.UtcNow };
-            Commit(state with { Published = published, Projects = Projects with { Active = active } });
-            return new { published.Version, ProjectId = id };
+            var version = NextPublicationVersion();
+            if (targetType == "all")
+            {
+                var published = state.Published with { Version = version, PublishedAt = DateTimeOffset.UtcNow };
+                Commit(state with { Published = published, Projects = CatalogForGlobalPublication(active) });
+            }
+            else
+            {
+                var previous = ScopedPublications.Where(published => published.TargetType != targetType || published.TargetId != targetId);
+                var publication = new ScopedProjectPublication(targetType, targetId!, version, active);
+                Commit(state with
+                {
+                    Projects = Projects with { ScopedPublications = [.. previous, publication], LatestPublicationVersion = version }
+                });
+            }
+            return new { Version = version, ProjectId = id, TargetType = targetType, TargetId = targetId };
         }
     }
 
@@ -138,7 +157,9 @@ internal sealed partial class PlaylistStore
     {
         lock (gate)
         {
-            return FindProjectMediaFile(Projects.Active?.Media.FirstOrDefault(asset => asset.Id == assetId));
+            var asset = Projects.Active?.Media.FirstOrDefault(asset => asset.Id == assetId)
+                ?? ScopedPublications.SelectMany(published => published.Publication.Media).FirstOrDefault(asset => asset.Id == assetId);
+            return FindProjectMediaFile(asset);
         }
     }
 
@@ -470,7 +491,10 @@ internal sealed record ProjectAsset(string Id, string Kind, string Name, string 
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);
 internal sealed record ProjectMediaFile(string Path, string ContentType);
 internal sealed record MediaProject(string Id, string Name, DateTimeOffset UpdatedAt, ProjectItem[] Items, ProjectAsset[] Media);
-internal sealed record ProjectCatalog(MediaProject[] Saved, ProjectPublication? Active = null);
+internal sealed record ProjectCatalog(MediaProject[] Saved, ProjectPublication? Active = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlayerGroup[]? Groups = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ScopedProjectPublication[]? ScopedPublications = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LatestPublicationVersion = null);
 internal sealed record ProjectPublication(string ProjectId, string Name, PlaybackItem[] Items, ProjectAsset[] Media);
 internal sealed record PlaybackItem(string Kind, string? Title = null, string? Message = null, int? Seconds = null,
     string? Url = null, string? Name = null, string? BackgroundUrl = null,
