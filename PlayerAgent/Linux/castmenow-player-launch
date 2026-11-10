@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Run the Cast Me Now player as an unprivileged user." >&2
+    exit 1
+fi
+
+current="$HOME/.local/lib/CastMeNow/PlayerAgent/CastMeNow.PlayerAgent"
+if [ -x "$current.next" ]; then
+    mv -fT -- "$current.next" "$current.trial"
+    "$current.trial" "$@" &
+    trial_pid=$!
+    trap 'kill -TERM "$trial_pid" 2>/dev/null || true' TERM INT
+
+    seconds=0
+    while ! [ "$current" -ef "$current.trial" ] && kill -0 "$trial_pid" 2>/dev/null && [ "$seconds" -lt 30 ]; do
+        sleep 1
+        seconds=$((seconds + 1))
+    done
+
+    if ! [ "$current" -ef "$current.trial" ] && kill -0 "$trial_pid" 2>/dev/null; then
+        echo "The Linux player trial did not start within 30 seconds." >&2
+        kill -TERM "$trial_pid" 2>/dev/null || true
+        sleep 2
+        kill -KILL "$trial_pid" 2>/dev/null || true
+    fi
+
+    wait "$trial_pid"
+    exit 0
+fi
+
+rm -f -- "$current.trial"
+if [ -x "$current" ]; then
+    exec "$current" "$@"
+fi
+
+exec /opt/castmenow/player/CastMeNow.PlayerAgent "$@"

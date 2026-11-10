@@ -25,6 +25,8 @@ Local traffic and weather slides use the country and postal code saved for the r
 
 The agent holds the last fully downloaded playlist on disk. Once the first download finishes, the loop can start and keep playing during a controller outage. The default cache is in the signed-in user's application data folder. Use `--data-dir <path>` for an explicit location. Keep that folder to keep the device registration and offline copy. Stop the agent with Ctrl+C in its terminal and close its browser window.
 
+On a managed Linux x64 player, set `--linux-update-times 07:00,17:00 --linux-update-time-zone Europe/Berlin` to check the configured controller for a newer agent at those times. Use one time for one daily check. Run the agent as an ordinary user on a trusted private network. The launcher starts the updated executable after the service restarts, with the same settings and cache. See [the Linux service setup](Linux/README.md).
+
 On Windows, `--installed` starts the agent with the controller address saved for the signed-in user. It can also recover the address from an existing cached playlist, so a portable player with the default data folder can keep its registration and downloaded media when upgraded. An explicit `--controller` argument takes precedence.
 
 The Windows portable ZIP checks its configured controller for newer signed ZIP releases. Keep the extracted executable in a folder your Windows account can write to. Updates replace the executable and restart it with the same arguments, cache, and device identity. To replace an older portable player manually, stop it first and launch the new executable with the same controller and cache settings.
@@ -35,7 +37,9 @@ From the project root with the .NET 10 SDK:
 
 ```powershell
 dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnablePortableUpdates=true -p:DebugType=None -o .\PlayerAgent\dist\win-x64
-dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-x64 --self-contained -o .\PlayerAgent\dist\linux-x64
+dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o .\PlayerAgent\dist\linux-x64
 ```
 
 For Windows, archive only `CastMeNow.PlayerAgent.exe` and this README at the root of the ZIP. Name it `CastMeNow.PlayerAgent-win-x64-<version>.zip`. Publish it with `PlayerAgent\Installer\Publish-PlayerUpdate.ps1 -ZipPath <path>` before building the controller release.
+
+For Linux, archive the executable `CastMeNow.PlayerAgent` and this README at the root of `CastMeNow.PlayerAgent-linux-x64-<version>.tar.gz`. Preserve the executable permission and use the same version in the controller’s Linux download configuration.

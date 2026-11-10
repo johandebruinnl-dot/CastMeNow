@@ -18,6 +18,7 @@ if (args.Contains("--help", StringComparer.OrdinalIgnoreCase))
 {
     Console.WriteLine("Usage: CastMeNow.PlayerAgent --controller <http(s)://host:port> [--data-dir <path>] [--port 5081] [--browser <path>] [--no-browser]");
     Console.WriteLine("Windows installed mode: CastMeNow.PlayerAgent --installed [--no-browser]");
+    Console.WriteLine("Linux scheduled updates: --linux-update-times <HH:mm[,HH:mm]> [--linux-update-time-zone <IANA zone>]");
     return 0;
 }
 
@@ -41,6 +42,28 @@ if (controller is null)
 {
     Console.Error.WriteLine("Set --controller to the Cast Me Now origin, for example http://192.168.2.3:5080.");
     return 1;
+}
+
+LinuxUpdateSchedule? linuxUpdateSchedule = null;
+var linuxUpdateTimes = builder.Configuration["linux-update-times"];
+var linuxUpdateZone = builder.Configuration["linux-update-time-zone"];
+if (linuxUpdateTimes is not null || linuxUpdateZone is not null)
+{
+    if (!OperatingSystem.IsLinux() || !LinuxUpdates.SupportsCurrentUser())
+    {
+        Console.Error.WriteLine("Scheduled Linux updates require an unprivileged Linux x64 player.");
+        return 1;
+    }
+
+    try
+    {
+        linuxUpdateSchedule = LinuxUpdateSchedule.Parse(linuxUpdateTimes, linuxUpdateZone);
+    }
+    catch (ArgumentException error)
+    {
+        Console.Error.WriteLine(error.Message);
+        return 1;
+    }
 }
 
 var port = builder.Configuration.GetValue("port", 5081);
@@ -67,6 +90,11 @@ builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, p
 builder.Services.AddSingleton(cache);
 builder.Services.AddSingleton<ControllerSync>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ControllerSync>());
+if (OperatingSystem.IsLinux() && linuxUpdateSchedule is { } schedule)
+{
+    builder.Services.AddSingleton(schedule);
+    builder.Services.AddHostedService<LinuxUpdates>();
+}
 if ((installed || portable is not null) && OperatingSystem.IsWindows() && SignedUpdates.HasTrustRoot)
 {
     builder.Services.AddHostedService(services =>
@@ -119,6 +147,11 @@ app.MapPost("/api/player/check-in", (DisplayCheckIn checkIn, ControllerSync sync
 });
 
 await app.StartAsync();
+if (OperatingSystem.IsLinux() && linuxUpdateSchedule is not null && !LinuxUpdates.TryPromoteRunningTrial(app.Logger))
+{
+    await app.StopAsync();
+    return 1;
+}
 Console.WriteLine($"Player: {playerAddress}/player/");
 if (!args.Contains("--no-browser") && !builder.Configuration.GetValue("no-browser", false))
 {

@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.6.1 and the player agent source is version 1.3.3.
+The controller source is version 1.6.3. The current Linux download is agent 1.3.5 and the Windows downloads are agent 1.3.3.
 
 ## Run on Windows
 

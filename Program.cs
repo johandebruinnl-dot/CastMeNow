@@ -8,6 +8,8 @@ const string serviceName = "CastMeNow";
 const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
 const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
+const string linuxAgentVersion = "1.3.5";
+const string linuxAgentFile = "CastMeNow.PlayerAgent-linux-x64-" + linuxAgentVersion + ".tar.gz";
 
 var isWindowsService = WindowsServiceHelpers.IsWindowsService();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -177,9 +179,16 @@ app.MapMethods(windowsAgentDownloadPath, ["GET", "HEAD"],
     (bool? manual) => AgentDownload("application/zip", "CastMeNow.PlayerAgent-win-x64.zip", manual == true
         ? ["CastMeNow.PlayerAgent-win-x64-1.3.3.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
         : ["CastMeNow.PlayerAgent-win-x64.zip"]));
-app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"],
-    () => AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz",
-        "CastMeNow.PlayerAgent-linux-x64-1.3.3.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz"));
+app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response) =>
+{
+    if (File.Exists(AgentArtifactPath(linuxAgentFile)))
+    {
+        response.Headers["X-CastMeNow-Agent-Version"] = linuxAgentVersion;
+        return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz", linuxAgentFile);
+    }
+
+    return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz");
+});
 app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
 app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));
