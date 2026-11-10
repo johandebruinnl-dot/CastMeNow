@@ -1,0 +1,57 @@
+(() => {
+    const width = 960;
+    const height = 540;
+    const pointsPerInch = 72;
+    const jpegPrefix = 'data:image/jpeg;base64,';
+
+    function metadataText(value) {
+        return String(value ?? '').replace(/[\u0000-\u001f]/g, ' ').trim();
+    }
+
+    function downloadName(projectName, extension) {
+        const stem = projectName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '');
+        const safeStem = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(stem) ? '_' + stem : stem;
+        return (safeStem || 'Cast Me Now project') + '.' + extension;
+    }
+
+    async function save(format, projectName, slides) {
+        if (format !== 'pdf' && format !== 'pptx') throw new Error('Choose PDF or PowerPoint for the project export.');
+        if (!Array.isArray(slides) || slides.length === 0) throw new Error('Add a slide before exporting this project.');
+        slides.forEach((slide, index) => {
+            const image = slide?.image;
+            if (typeof image !== 'string' || !image.startsWith(jpegPrefix) || image.length === jpegPrefix.length) {
+                throw new Error('Could not export slide ' + (index + 1) + '.');
+            }
+        });
+
+        const title = metadataText(projectName) || 'Cast Me Now project';
+        const fileName = downloadName(title, format);
+        if (format === 'pdf') {
+            const Pdf = window.jspdf?.jsPDF;
+            if (!Pdf) throw new Error('The PDF exporter could not be loaded.');
+            const pdf = new Pdf({ orientation: 'landscape', unit: 'pt', format: [width, height], compress: true });
+            pdf.setProperties({ title });
+            slides.forEach(({ image }, index) => {
+                if (index > 0) pdf.addPage([width, height], 'landscape');
+                pdf.addImage(image, 'JPEG', 0, 0, width, height);
+            });
+            pdf.save(fileName);
+            return;
+        }
+
+        if (!window.PptxGenJS) throw new Error('The PowerPoint exporter could not be loaded.');
+        const pptx = new window.PptxGenJS();
+        const w = width / pointsPerInch;
+        const h = height / pointsPerInch;
+        pptx.defineLayout({ name: 'CAST_ME_NOW', width: w, height: h });
+        pptx.layout = 'CAST_ME_NOW';
+        pptx.title = title;
+        slides.forEach(({ image, title: slideTitle }, index) => {
+            const altText = metadataText(slideTitle) || 'Slide ' + (index + 1);
+            pptx.addSlide().addImage({ data: image, x: 0, y: 0, w, h, altText });
+        });
+        await pptx.writeFile({ fileName });
+    }
+
+    window.projectExportFiles = { save };
+})();

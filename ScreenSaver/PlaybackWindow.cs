@@ -6,6 +6,7 @@ using Timer = System.Windows.Forms.Timer;
 internal sealed class PlaybackWindow : Form
 {
     private readonly IntPtr previewParent;
+    private readonly OfflineProject? project;
     private readonly Uri? playerUri;
     private readonly Label status = new()
     {
@@ -20,10 +21,11 @@ internal sealed class PlaybackWindow : Form
     private uint? lastInput;
     private long ignoreInputUntil;
 
-    internal PlaybackWindow(ScreenSaverSettings settings, IntPtr previewParent = default)
+    internal PlaybackWindow(ScreenSaverSettings settings, OfflineProject? project, IntPtr previewParent = default)
     {
         this.previewParent = previewParent;
-        playerUri = settings.PlayerUri;
+        this.project = project;
+        playerUri = project is null ? settings.PlayerUri : OfflineProject.PlayerUri;
         TopLevel = previewParent == IntPtr.Zero;
         BackColor = Color.Black;
         FormBorderStyle = FormBorderStyle.None;
@@ -33,7 +35,7 @@ internal sealed class PlaybackWindow : Form
         Text = "Cast Me Now Screen Saver";
         Controls.Add(view);
         Controls.Add(status);
-        status.Text = playerUri is not null
+        status.Text = project is not null ? "Loading saved project…" : playerUri is not null
             ? "Connecting to Cast Me Now…"
             : "Set the Cast Me Now controller address in Settings.";
 
@@ -96,6 +98,7 @@ internal sealed class PlaybackWindow : Form
             }
 
             var browser = view.CoreWebView2;
+            project?.Configure(browser, environment);
             browser.IsMuted = true;
             browser.Settings.AreDevToolsEnabled = false;
             browser.Settings.AreDefaultContextMenusEnabled = false;
@@ -122,9 +125,9 @@ internal sealed class PlaybackWindow : Form
                 else
                 {
                     view.Hide();
-                    status.Text = "Waiting for the Cast Me Now controller…";
+                    status.Text = project is null ? "Waiting for the Cast Me Now controller…" : "Could not open the saved project.";
                     status.Show();
-                    retryTimer.Start();
+                    if (project is null) retryTimer.Start();
                 }
             };
             Navigate();

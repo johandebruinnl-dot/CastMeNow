@@ -319,6 +319,23 @@ main { padding-block: 1.35rem 3rem; }
 .screen-empty { padding: 1rem; color: #b9c9dd; font-size: 0.85rem; text-align: center; }
 .screen > img, .screen > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .screen:fullscreen { height: 100%; border-radius: 0; }
+.project-export-holder {
+    position: fixed;
+    top: 0;
+    left: -10000px;
+    pointer-events: none;
+}
+.screen.project-export-surface {
+    width: 1600px;
+    height: 900px;
+    border-radius: 0;
+}
+.project-export-surface .announcement-template[data-template="eltra"]::after { display: none; }
+.project-export-surface .announcement-template[data-template="eltra"] .project-export-circuits {
+    z-index: 1;
+    object-position: top center;
+}
+.project-export-surface .employee-story { overflow: hidden; }
 .announcement-screen {
     position: absolute;
     inset: 0;

@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.5.3 and the player agent source is version 1.3.2.
+The controller source is version 1.6.0 and the player agent source is version 1.3.3.
 
 ## Run on Windows
 
@@ -19,7 +19,7 @@ dotnet run --no-launch-profile
 3. Use **Add announcement** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
 
-On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, table position, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti animation.
+On a Birthday slide, enter names and recurring dates as month and day. The player shows the current month using its local date. Choose the highlight color, text size, table position, brand, and optional image. On the birthday itself, the player highlights the name and plays a short confetti and balloon animation.
 
 **Eltra Welcome** adds an editable opener to the start of the project. The default background is a muted motion loop with Eltra's circuit artwork.
 
@@ -30,6 +30,8 @@ Choose **Event** to add a date, time, location, and description. **New Employee*
 Set the Event details or employee story to 90–175% of the default size. Installed players need agent 1.3.1 for these size controls.
 
 Use **Delete project** to remove the selected saved project after confirming. Publish a different project before deleting the one currently on air.
+
+Use **Export project** to download the current draft as a widescreen PDF or PowerPoint. Each page uses the slide’s appearance from the editor. Video appears as a still, and traffic and weather show their location setup messages.
 
 Refresh a browser player after upgrading the controller to load the new layouts. Installed players need agent 1.3.0 for the Event and New Employee layouts, or 1.2.5 for animated birthdays and custom text placement. Earlier versions receive slides they don't support as text announcements.
 

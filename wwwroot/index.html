@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/player/extra-slides.css">
     <script src="/player/birthday-slide.js" defer></script>
     <script src="/player/extra-slides.js" defer></script>
+    <script src="/project-export.js" defer></script>
     <script src="/controller.js" defer></script>
 </head>
 <body>
@@ -36,7 +37,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.5.3">v1.5.3</span>
+                    <span class="controller-version" aria-label="Controller version 1.6.0">v1.6.0</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to every display.</p>
@@ -76,6 +77,7 @@
                     </div>
                     <div class="project-actions">
                         <button class="button danger" id="delete-project" type="button">Delete project</button>
+                        <button class="button secondary" id="export-project" type="button" aria-haspopup="dialog">Export project</button>
                         <button class="button secondary" id="save-project" type="button">Save project</button>
                         <button class="button primary" id="publish-project" type="button">Publish to all devices</button>
                     </div>
@@ -449,6 +451,18 @@
                 <button class="button primary" id="submit-pair-tv" type="submit">Approve TV</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog id="project-export-dialog" aria-labelledby="project-export-heading">
+        <div class="dialog-body">
+            <h2 id="project-export-heading">Export project</h2>
+            <p class="hint">Download the current draft in slide order. Videos become still frames. Traffic and weather depend on each player’s location, so the export shows the setup slide for each feed.</p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-project-export" type="button" autofocus>Cancel</button>
+                <button class="button secondary" id="export-project-pdf" type="button">Export to PDF</button>
+                <button class="button primary" id="export-project-pptx" type="button">Export to PowerPoint</button>
+            </div>
+        </div>
     </dialog>
 
     <dialog id="project-dialog" aria-labelledby="new-project-heading">

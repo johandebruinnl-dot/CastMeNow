@@ -171,15 +171,15 @@ app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
 // Older agents use the original Windows URLs to fetch the exact bytes named by their signed manifests.
 app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
     (bool? manual) => AgentDownload("application/octet-stream", "CastMeNow.PlayerAgent-win-x64.msi", manual == true
-        ? ["CastMeNow.PlayerAgent-win-x64-1.3.2.msi", "update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]
+        ? ["CastMeNow.PlayerAgent-win-x64-1.3.3.msi", "update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]
         : ["update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]));
 app.MapMethods(windowsAgentDownloadPath, ["GET", "HEAD"],
     (bool? manual) => AgentDownload("application/zip", "CastMeNow.PlayerAgent-win-x64.zip", manual == true
-        ? ["CastMeNow.PlayerAgent-win-x64-1.3.2.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
+        ? ["CastMeNow.PlayerAgent-win-x64-1.3.3.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
         : ["CastMeNow.PlayerAgent-win-x64.zip"]));
 app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"],
     () => AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz",
-        "CastMeNow.PlayerAgent-linux-x64-1.3.2.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz"));
+        "CastMeNow.PlayerAgent-linux-x64-1.3.3.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz"));
 app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
 app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));

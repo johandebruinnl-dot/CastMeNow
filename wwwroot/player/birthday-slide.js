@@ -34,12 +34,37 @@
     const layer = document.createElement('div');
     layer.className = 'birthday-confetti';
     layer.setAttribute('aria-hidden', 'true');
-    for (let index = 0; index < 32; index++) {
-      const piece = document.createElement('i');
-      piece.style.setProperty('--confetti-x', ((index * 37 + 11) % 101) + '%');
-      piece.style.setProperty('--confetti-delay', ((index * 43) % 650) + 'ms');
-      piece.style.setProperty('--confetti-spin', ((index % 2 ? 1 : -1) * (280 + index * 13)) + 'deg');
-      layer.append(piece);
+    const edges = [
+      (along, depth) => [along, depth],
+      (along, depth) => [100 - depth, along],
+      (along, depth) => [along, 100 - depth],
+      (along, depth) => [depth, along],
+    ];
+    for (const [edge, point] of edges.entries()) {
+      for (let lane = 0; lane < 12; lane++) {
+        const piece = document.createElement('i');
+        const index = lane * edges.length + edge;
+        const along = 5 + (lane * 37 + edge * 13) % 90;
+        const [startX, startY] = point(along, -5);
+        const [peakX, peakY] = point(30 + (along * 0.4), 22 + (index * 19) % 41);
+        const drift = (index * 7) % 27 - 13;
+        piece.style.setProperty('--confetti-start-x', `${startX}%`);
+        piece.style.setProperty('--confetti-start-y', `${startY}%`);
+        piece.style.setProperty('--confetti-peak-x', `${peakX}%`);
+        piece.style.setProperty('--confetti-peak-y', `${peakY}%`);
+        piece.style.setProperty('--confetti-end-x', `${peakX + drift}%`);
+        piece.style.setProperty('--confetti-end-y', `${peakY + 32 + (index % 19)}%`);
+        piece.style.setProperty('--confetti-delay', `${(index * 43) % 520}ms`);
+        piece.style.setProperty('--confetti-spin', `${(lane % 2 ? 1 : -1) * (250 + index * 13)}deg`);
+        layer.append(piece);
+      }
+    }
+    for (const [index, x] of [8, 18, 78, 89].entries()) {
+      const balloon = document.createElement('span');
+      balloon.className = 'birthday-balloon';
+      balloon.style.setProperty('--balloon-x', `${x}%`);
+      balloon.style.setProperty('--balloon-delay', `${160 + index * 230}ms`);
+      layer.append(balloon);
     }
     return layer;
   }

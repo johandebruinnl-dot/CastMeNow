@@ -7,7 +7,7 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        var parts = args.Length == 0 ? ["/c"] : args[0].Split(':', 2);
+        var parts = args.Length == 0 ? [OfflineProject.IsEmbedded ? "/s" : "/c"] : args[0].Split(':', 2);
         var handleText = parts.Length > 1 ? parts[1] : args.ElementAtOrDefault(1);
         var parent = long.TryParse(handleText, NumberStyles.None, CultureInfo.InvariantCulture, out var handle)
             ? new IntPtr(handle)
@@ -16,20 +16,29 @@ internal static class Program
 
         if (mode == "c")
         {
-            ScreenSaverSettings.ShowDialog(parent);
+            if (OfflineProject.IsEmbedded)
+            {
+                MessageBox.Show("This screen saver plays a saved Cast Me Now project from the file.", "Cast Me Now Screen Saver");
+            }
+            else
+            {
+                ScreenSaverSettings.ShowDialog(parent);
+            }
         }
         else if (mode == "p" && NativeMethods.IsWindow(parent))
         {
-            using var preview = new PlaybackWindow(ScreenSaverSettings.Read(), parent);
+            using var project = OfflineProject.Open();
+            using var preview = new PlaybackWindow(ScreenSaverSettings.Read(), project, parent);
             Application.Run(preview);
         }
         else if (mode == "s")
         {
-            ShowFullScreen();
+            using var project = OfflineProject.Open();
+            ShowFullScreen(project);
         }
     }
 
-    private static void ShowFullScreen()
+    private static void ShowFullScreen(OfflineProject? project)
     {
         var displays = Screen.AllScreens;
         var primary = displays.FirstOrDefault(screen => screen.Primary);
@@ -57,7 +66,7 @@ internal static class Program
                 cover.Show();
             }
 
-            using var saver = new PlaybackWindow(ScreenSaverSettings.Read()) { Bounds = primary.Bounds };
+            using var saver = new PlaybackWindow(ScreenSaverSettings.Read(), project) { Bounds = primary.Bounds };
             Application.Run(saver);
         }
         finally

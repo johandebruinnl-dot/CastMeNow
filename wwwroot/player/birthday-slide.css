@@ -143,22 +143,83 @@
 
 .birthday-confetti i {
     position: absolute;
-    top: -5%;
-    left: var(--confetti-x);
     width: 0.7%;
     height: 1.7%;
     background: var(--birthday-accent);
-    animation: birthday-confetti-drop 2.6s var(--confetti-delay) ease-in both;
+    animation: birthday-confetti-burst 2.7s var(--confetti-delay) both;
 }
 
 .birthday-confetti i:nth-child(4n + 1) { background: #ffcf5e; }
 .birthday-confetti i:nth-child(4n + 2) { background: #65d9e8; }
 .birthday-confetti i:nth-child(4n + 3) { background: #f78bc2; }
 
-@keyframes birthday-confetti-drop {
-    0% { transform: translateY(0) rotate(0); opacity: 1; }
-    80% { opacity: 1; }
-    100% { transform: translateY(6800%) rotate(var(--confetti-spin)); opacity: 0; }
+@keyframes birthday-confetti-burst {
+    0% {
+        left: var(--confetti-start-x);
+        top: var(--confetti-start-y);
+        transform: rotate(0deg);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.13, 0.68, 0.33, 1);
+    }
+    43% {
+        left: var(--confetti-peak-x);
+        top: var(--confetti-peak-y);
+        transform: rotate(calc(var(--confetti-spin) / 2));
+        animation-timing-function: ease-in;
+    }
+    72% { opacity: 1; }
+    100% {
+        left: var(--confetti-end-x);
+        top: var(--confetti-end-y);
+        transform: rotate(var(--confetti-spin));
+        opacity: 0;
+    }
+}
+
+.birthday-balloon {
+    --balloon-color: var(--birthday-accent);
+    position: absolute;
+    top: 106%;
+    left: var(--balloon-x);
+    width: 4.5%;
+    height: 11%;
+    border-radius: 50% 50% 46% 46%;
+    background: radial-gradient(ellipse at 33% 24%, #fff9, transparent 33%), var(--balloon-color);
+    animation: birthday-balloon-rise 3.6s var(--balloon-delay) ease-out both;
+}
+
+.birthday-balloon:nth-of-type(2) { --balloon-color: #65d9e8; }
+.birthday-balloon:nth-of-type(3) { --balloon-color: #ffcf5e; }
+.birthday-balloon:nth-of-type(4) { --balloon-color: #f78bc2; }
+
+.birthday-balloon::before,
+.birthday-balloon::after {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    content: "";
+}
+
+.birthday-balloon::before {
+    width: 16%;
+    height: 7%;
+    border-radius: 50%;
+    background: var(--balloon-color);
+    transform: translate(-50%, -20%);
+}
+
+.birthday-balloon::after {
+    width: 18%;
+    height: 65%;
+    border-right: 1px solid #fff9;
+    border-radius: 50%;
+    transform: translate(-100%, 8%);
+}
+
+@keyframes birthday-balloon-rise {
+    0% { transform: translateY(0) rotate(-9deg); opacity: 0.88; }
+    60% { transform: translate(23%, -690%) rotate(10deg); opacity: 0.88; }
+    100% { transform: translate(-12%, -1160%) rotate(-6deg); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

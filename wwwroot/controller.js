@@ -198,6 +198,7 @@ function updateProjectActions() {
     const isPublished = project?.id === activeProjectId;
     $('delete-project').disabled = busy || !project || isPublished;
     $('delete-project').title = isPublished ? 'Publish another project before deleting this one.' : '';
+    $('export-project').disabled = busy || !project?.items.length;
     $('save-project').disabled = busy || !dirty;
     $('publish-project').disabled = busy || !project?.items.length;
     $('project-state').textContent = dirty ? 'Unsaved changes' : 'Saved project';
@@ -923,6 +924,19 @@ async function saveProject() {
     renderInspector();
 }
 
+async function exportProject(format) {
+    const name = projectName.value.trim() || project.name;
+    editorFeedback.textContent = 'Preparing export…';
+    await projectExport.create(format, name, project.items, (surface, item) => {
+        const asset = assetFor(item.assetId);
+        drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
+        return item.title || asset?.name || kindLabel[item.kind];
+    }, (slide, total) => {
+        editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
+    });
+    editorFeedback.textContent = 'Project exported.';
+}
+
 function editSelected(field, value) {
     const item = selectedItem();
     if (item) {
@@ -945,7 +959,8 @@ function insertItem(item, index) {
 
 function renderAnnouncementTemplates() {
     for (const [id, template] of announcementTemplates) {
-        announcementTemplateInput.add(new Option(template.name, id));
+        announcementTemplateInput.add(new Option(id ? template.name : 'Unbranded', id));
+        if (!id) continue;
         const draft = {
             kind: 'announcement',
             announcementTemplate: id || null,
@@ -1294,6 +1309,15 @@ $('item-title-scale').addEventListener('input', event => editTextScale('titleSca
 $('item-message-scale').addEventListener('input', event => editTextScale('messageScale', event.target.valueAsNumber));
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
+const projectExportDialog = $('project-export-dialog');
+$('export-project').addEventListener('click', () => projectExportDialog.showModal());
+$('cancel-project-export').addEventListener('click', () => projectExportDialog.close());
+for (const format of ['pdf', 'pptx']) {
+    $('export-project-' + format).addEventListener('click', () => {
+        projectExportDialog.close();
+        workspaceAction(() => exportProject(format));
+    });
+}
 $('delete-project').addEventListener('click', () => {
     if (!project || project.id === activeProjectId || busy) return;
     const { id, name } = project;
