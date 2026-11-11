@@ -10,7 +10,7 @@ const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows
 const string windowsAgentExePath = "/api/controller/agent-downloads/windows-exe";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
-const string manualAgentVersion = "1.3.7";
+const string manualAgentVersion = "1.3.8";
 const string linuxScheduledAgentVersion = "1.3.6";
 const string manualWindowsAgent = "CastMeNow.PlayerAgent-win-x64-" + manualAgentVersion;
 

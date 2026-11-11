@@ -62,7 +62,8 @@ internal sealed partial class PlaylistStore
         };
         var message = dutch ? "Deze dia heeft een live controllerverbinding nodig."
             : "This slide requires a live controller connection.";
-        return new PlaybackItem("announcement", title, message, item.Seconds);
+        var background = item.Kind == "traffic" ? "erasmus-traffic.jpg" : "dutch-polders.jpg";
+        return new PlaybackItem("announcement", title, message, item.Seconds, BackgroundUrl: $"/player/backgrounds/{background}");
     }
 }
 
@@ -77,6 +78,7 @@ internal static class ScreenSaverExport
         "player/index.html", "player/player.js", "player/player.css",
         "player/announcement-templates.css", "player/birthday-slide.js", "player/birthday-slide.css",
         "player/extra-slides.js", "player/extra-slides.css",
+        "player/backgrounds/erasmus-traffic.jpg", "player/backgrounds/dutch-polders.jpg",
         "player/brands/eltra.svg", "player/brands/eltra-hero.jpg", "player/brands/eltra-circuits.svg",
         "player/brands/eltra-motion.mp4", "player/brands/vanwees.svg", "player/brands/vanwees-hero.jpg"
     ];

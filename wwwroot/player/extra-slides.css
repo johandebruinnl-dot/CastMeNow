@@ -128,3 +128,22 @@
 }
 
 .stage .employee-story { overflow: hidden; }
+.local-info[data-kind="traffic"],
+.announcement-screen[data-local-kind="traffic"] {
+    --local-slide-background: url('/player/backgrounds/erasmus-traffic.jpg');
+    --local-slide-overlay: linear-gradient(115deg, #091324cc, #09132488);
+}
+
+.local-info[data-kind="weather"],
+.announcement-screen[data-local-kind="weather"] {
+    --local-slide-background: url('/player/backgrounds/dutch-polders.jpg');
+    --local-slide-overlay: linear-gradient(115deg, #071923df, #071923b5);
+}
+
+.local-info[data-kind],
+.announcement-screen[data-local-kind] {
+    background-color: #081624;
+    background-image: var(--local-slide-overlay), var(--local-slide-background);
+    background-position: center;
+    background-size: cover;
+}

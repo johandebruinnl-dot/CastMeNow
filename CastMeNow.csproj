@@ -39,7 +39,7 @@
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-linux-*-1.3.6.tar.gz"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.7.*;PlayerAgent/dist/CastMeNow.PlayerAgent-linux-*-1.3.7.tar.gz"
+    <Content Include="PlayerAgent/dist/CastMeNow.PlayerAgent-win-x64-1.3.8.*;PlayerAgent/dist/CastMeNow.PlayerAgent-linux-*-1.3.8.tar.gz"
              Exclude="PlayerAgent/dist/*.wixpdb"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(ScreenSaverTemplate)" Condition="Exists('$(ScreenSaverTemplate)')"

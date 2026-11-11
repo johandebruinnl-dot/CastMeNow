@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>CastMeNow.PlayerAgent</AssemblyName>
-    <Version>1.3.7</Version>
+    <Version>1.3.8</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;Installer/**</DefaultItemExcludes>
@@ -17,6 +17,7 @@
     <EmbeddedResource Include="../wwwroot/player/birthday-slide.js" LogicalName="Player/birthday-slide.js" />
     <EmbeddedResource Include="../wwwroot/player/extra-slides.css" LogicalName="Player/extra-slides.css" />
     <EmbeddedResource Include="../wwwroot/player/extra-slides.js" LogicalName="Player/extra-slides.js" />
+    <EmbeddedResource Include="../wwwroot/player/backgrounds/*.jpg" LogicalName="Player/backgrounds/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../wwwroot/player/brands/*.svg;../wwwroot/player/brands/*.jpg;../wwwroot/player/brands/*.mp4" LogicalName="Player/brands/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../wwwroot/player/player.js" LogicalName="Player/player.js" />
     <EmbeddedResource Include="$(UpdatePublicKeyFile)" Condition="Exists('$(UpdatePublicKeyFile)')" LogicalName="Updates/public-key.pem" />

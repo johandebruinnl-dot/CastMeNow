@@ -124,6 +124,8 @@ app.MapGet("/player/birthday-slide.css", () => PlayerResource("birthday-slide.cs
 app.MapGet("/player/birthday-slide.js", () => PlayerResource("birthday-slide.js", "text/javascript; charset=utf-8"));
 app.MapGet("/player/extra-slides.css", () => PlayerResource("extra-slides.css", "text/css; charset=utf-8"));
 app.MapGet("/player/extra-slides.js", () => PlayerResource("extra-slides.js", "text/javascript; charset=utf-8"));
+app.MapGet("/player/backgrounds/{name}", (string name) => name is "erasmus-traffic.jpg" or "dutch-polders.jpg"
+    ? PlayerResource($"backgrounds/{name}", "image/jpeg") : Results.NotFound());
 app.MapGet("/player/brands/{name}", (string name) => name switch
 {
     "eltra.svg" or "eltra-circuits.svg" or "vanwees.svg" => PlayerResource($"brands/{name}", "image/svg+xml"),

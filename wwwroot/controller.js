@@ -403,6 +403,7 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
         const brandId = welcome ? 'eltra' : templateId;
         const slide = document.createElement('div');
         slide.className = templateId ? 'announcement-template' : 'announcement-screen';
+        if (localSlide) slide.dataset.localKind = item.kind;
         if (templateId) {
             slide.dataset.template = brandId;
             slide.toggleAttribute('data-dense', (item.title?.length || 0) > 60 || (item.message?.length || 0) > 240);
