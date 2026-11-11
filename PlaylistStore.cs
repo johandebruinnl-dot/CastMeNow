@@ -132,7 +132,8 @@ internal sealed partial class PlaylistStore
         Message = dutch ? "Werk de speler bij om de verjaardagen van deze maand te tonen."
             : "Update this player to show this month's birthdays.",
         Birthdays = null,
-        BirthdayHighlightColor = null
+        BirthdayHighlightColor = null,
+        BirthdayNameColor = null
     };
 
     private static PlaybackItem AnnouncementFallback(PlaybackItem item)
@@ -149,7 +150,9 @@ internal sealed partial class PlaylistStore
             message = message[..length].TrimEnd() + "…";
         }
         return new PlaybackItem("announcement", item.Title, message, item.Seconds,
-            BackgroundUrl: item.BackgroundUrl, AnnouncementTemplate: item.AnnouncementTemplate);
+            BackgroundUrl: item.BackgroundUrl, AnnouncementTemplate: item.AnnouncementTemplate,
+            TitleColor: item.TitleColor,
+            MessageColor: item.Kind == "event" && string.IsNullOrEmpty(item.Message) ? item.EventDetailsColor : item.MessageColor);
     }
 
     public (bool Weather, bool Traffic) GetPublishedLocalSlides(string? deviceId = null)

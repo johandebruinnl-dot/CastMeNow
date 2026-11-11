@@ -4,10 +4,11 @@
     nl: { locale: 'nl-NL', event: 'Evenement', employee: 'Nieuwe collega' },
   };
 
-  function element(tag, className, value) {
+  function element(tag, className, value, color) {
     const node = document.createElement(tag);
     node.className = className;
     if (value) node.textContent = value;
+    if (color) node.style.color = color;
     return node;
   }
 
@@ -31,9 +32,9 @@
     if (brand) root.append(image('announcement-template-logo', `/player/brands/${templateId}.svg`, brand));
 
     const content = element('div', 'extra-slide-content');
-    content.append(element('p', 'extra-slide-label', copy[item.kind]), element('h1', 'extra-slide-title', item.title));
+    content.append(element('p', 'extra-slide-label', copy[item.kind]), element('h1', 'extra-slide-title', item.title, item.titleColor));
     if (isEvent) {
-      const details = element('div', 'event-details');
+      const details = element('div', 'event-details', null, item.eventDetailsColor);
       const date = new Date(`${item.eventDate}T00:00:00Z`);
       if (Number.isFinite(date.getTime())) {
         const formatted = new Intl.DateTimeFormat(copy.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(date);
@@ -42,7 +43,7 @@
         details.append(time);
       }
       if (item.eventLocation) details.append(element('p', 'event-location', item.eventLocation));
-      content.append(details, element('p', 'event-description', item.message));
+      content.append(details, element('p', 'event-description', item.message, item.messageColor));
     } else {
       const panel = element('div', 'employee-panel');
       panel.dataset.photoSide = item.employeePhotoSide || 'left';
@@ -51,7 +52,7 @@
       const initials = (item.title || '').trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('');
       portrait.append(backgroundUrl ? image('employee-photo', backgroundUrl) : element('span', 'employee-initials', initials));
       const story = element('div', 'employee-story');
-      story.append(element('p', 'employee-story-text', item.message));
+      story.append(element('p', 'employee-story-text', item.message, item.messageColor));
       panel.append(portrait, story);
       content.append(panel);
       root.toggleAttribute('data-scroll-story', item.employeeScroll !== false);

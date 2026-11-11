@@ -45,7 +45,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.8.0">v1.8.0</span>
+                    <span class="controller-version" aria-label="Controller version 1.9.0">v1.9.0</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
@@ -136,14 +136,50 @@
 
                         <div id="item-settings" hidden>
                             <h3>Slide settings</h3>
+                            <datalist id="slide-text-palette">
+                                <option value="#ffffff" label="White"></option>
+                                <option value="#101820" label="Charcoal"></option>
+                                <option value="#cbd5e1" label="Light gray"></option>
+                                <option value="#dc4405" label="Orange"></option>
+                                <option value="#facc15" label="Yellow"></option>
+                                <option value="#22c55e" label="Green"></option>
+                                <option value="#38bdf8" label="Sky blue"></option>
+                                <option value="#522a44" label="Plum"></option>
+                            </datalist>
                             <div id="announcement-fields">
                                 <label for="item-announcement-template">Announcement template</label>
                                 <select id="item-announcement-template"></select>
                                 <label for="item-title" id="item-title-label">Announcement title</label>
                                 <textarea id="item-title" rows="2" maxlength="100" autocomplete="off"></textarea>
+                                <div class="slide-text-style">
+                                    <div id="announcement-title-size-field">
+                                        <label for="item-title-scale">Title size (%)</label>
+                                        <input id="item-title-scale" type="number" min="50" max="175" step="1" value="100">
+                                    </div>
+                                    <div data-text-color="titleColor">
+                                        <label for="item-title-color">Title color</label>
+                                        <div class="slide-color-actions">
+                                            <input id="item-title-color" type="color" list="slide-text-palette">
+                                            <button class="button quiet compact" type="button" aria-label="Use default title color">Use default</button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div id="announcement-message-field">
                                     <label for="item-message">Announcement message</label>
                                     <textarea id="item-message" rows="3" maxlength="500"></textarea>
+                                    <div class="slide-text-style">
+                                        <div>
+                                            <label for="item-message-scale">Message size (%)</label>
+                                            <input id="item-message-scale" type="number" min="50" max="175" step="1" value="100">
+                                        </div>
+                                        <div data-text-color="messageColor">
+                                            <label for="item-message-color">Message color</label>
+                                            <div class="slide-color-actions">
+                                                <input id="item-message-color" type="color" list="slide-text-palette">
+                                                <button class="button quiet compact" type="button" aria-label="Use default message color">Use default</button>
+                                            </div>
+                                        </div>
+                                    </div>
                                     <label class="announcement-label-toggle">
                                         <input id="hide-announcement-label" type="checkbox"> Hide the Announcement label
                                     </label>
@@ -167,27 +203,24 @@
                                         </optgroup>
                                     </select>
                                     <p class="hint" id="item-title-position-hint">Moves the title and message together.</p>
-                                    <div class="announcement-size-fields">
-                                        <div>
-                                            <label for="item-title-scale">Title size (%)</label>
-                                            <input id="item-title-scale" type="number" min="50" max="175" step="1" value="100">
-                                        </div>
-                                        <div>
-                                            <label for="item-message-scale">Message size (%)</label>
-                                            <input id="item-message-scale" type="number" min="50" max="175" step="1" value="100">
-                                        </div>
-                                    </div>
                                 </div>
                             </div>
                             <div id="birthday-fields" hidden>
-                                <div class="announcement-size-fields">
-                                    <div>
-                                        <label for="birthday-highlight">Today’s highlight</label>
-                                        <input id="birthday-highlight" type="color" value="#dc4405">
-                                    </div>
+                                <div class="slide-text-style">
                                     <div>
                                         <label for="birthday-text-scale">Text size (%)</label>
                                         <input id="birthday-text-scale" type="number" min="50" max="175" step="1" value="100">
+                                    </div>
+                                    <div data-text-color="birthdayNameColor">
+                                        <label for="birthday-list-color">Birthday list color</label>
+                                        <div class="slide-color-actions">
+                                            <input id="birthday-list-color" type="color" list="slide-text-palette">
+                                            <button class="button quiet compact" type="button" aria-label="Use default birthday list color">Use default</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label for="birthday-highlight">Today’s highlight</label>
+                                        <input id="birthday-highlight" type="color" value="#dc4405">
                                     </div>
                                 </div>
                                 <label class="checkbox-field"><input id="birthday-centered" type="checkbox"> Center birthday table</label>
@@ -209,16 +242,45 @@
                                 </div>
                                 <label for="event-location">Location (optional)</label>
                                 <input id="event-location" type="text" maxlength="120">
+                                <div data-text-color="eventDetailsColor">
+                                    <label for="event-schedule-color">Date, time, and location color</label>
+                                    <div class="slide-color-actions">
+                                        <input id="event-schedule-color" type="color" list="slide-text-palette">
+                                        <button class="button quiet compact" type="button" aria-label="Use default date, time, and location color">Use default</button>
+                                    </div>
+                                </div>
                                 <label for="event-message">Event details (optional)</label>
                                 <textarea id="event-message" rows="4" maxlength="800"></textarea>
-                                <label for="event-details-scale">Details size (%)</label>
-                                <input id="event-details-scale" type="number" min="90" max="175" step="1" value="100">
+                                <div class="slide-text-style">
+                                    <div>
+                                        <label for="event-details-scale">Details size (%)</label>
+                                        <input id="event-details-scale" type="number" min="90" max="175" step="1" value="100">
+                                    </div>
+                                    <div data-text-color="messageColor">
+                                        <label for="event-description-color">Details color</label>
+                                        <div class="slide-color-actions">
+                                            <input id="event-description-color" type="color" list="slide-text-palette">
+                                            <button class="button quiet compact" type="button" aria-label="Use default event details color">Use default</button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                             <div id="employee-fields" hidden>
                                 <label for="employee-story">Employee story</label>
                                 <textarea id="employee-story" rows="6" maxlength="3000"></textarea>
-                                <label for="employee-story-scale">Story size (%)</label>
-                                <input id="employee-story-scale" type="number" min="90" max="175" step="1" value="100">
+                                <div class="slide-text-style">
+                                    <div>
+                                        <label for="employee-story-scale">Story size (%)</label>
+                                        <input id="employee-story-scale" type="number" min="90" max="175" step="1" value="100">
+                                    </div>
+                                    <div data-text-color="messageColor">
+                                        <label for="employee-story-color">Story color</label>
+                                        <div class="slide-color-actions">
+                                            <input id="employee-story-color" type="color" list="slide-text-palette">
+                                            <button class="button quiet compact" type="button" aria-label="Use default employee story color">Use default</button>
+                                        </div>
+                                    </div>
+                                </div>
                                 <div class="extra-slide-fields">
                                     <div>
                                         <label for="employee-photo-side">Portrait side</label>

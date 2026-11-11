@@ -277,22 +277,21 @@ internal sealed partial class PlaylistStore
             _ => throw new ArgumentException("Choose a supported announcement template.")
         };
         var background = string.IsNullOrEmpty(item.BackgroundAssetId) ? null : RequireAsset(project, item.BackgroundAssetId, "image").Id;
+        var titleColor = ValidateTextColor(item.TitleColor, "Title");
         if (item.Kind == "birthday")
         {
             if (title.Length > 100) throw new ArgumentException("Use up to 100 characters for the birthday slide title.");
-            var color = item.BirthdayHighlightColor ?? "#dc4405";
-            if (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(char.IsAsciiHexDigit))
-            {
-                throw new ArgumentException("Enter a birthday highlight color in #RRGGBB format.");
-            }
+            var color = ValidateTextColor(item.BirthdayHighlightColor, "Birthday highlight") ?? "#dc4405";
 
             return new ProjectItem(item.Id, "birthday", title, Seconds: seconds, BackgroundAssetId: background,
                 AnnouncementTemplate: template, Birthdays: ValidateBirthdays(item.Birthdays), BirthdayHighlightColor: color,
                 BirthdayTextScale: ValidateTextScale(item.BirthdayTextScale, "Birthday"),
-                BirthdayCentered: item.BirthdayCentered == true ? true : null);
+                BirthdayCentered: item.BirthdayCentered == true ? true : null,
+                TitleColor: titleColor, BirthdayNameColor: ValidateTextColor(item.BirthdayNameColor, "Birthday entries"));
         }
 
         var message = item.Message?.Trim() ?? "";
+        var messageColor = ValidateTextColor(item.MessageColor, "Message");
         if (item.Kind == "event")
         {
             title = Required(title, "Event title", 100);
@@ -313,7 +312,9 @@ internal sealed partial class PlaylistStore
             return new ProjectItem(item.Id, "event", title, message, seconds, BackgroundAssetId: background,
                 AnnouncementTemplate: template, EventDate: item.EventDate, EventTime: time,
                 EventLocation: string.IsNullOrEmpty(location) ? null : location,
-                MessageScale: ValidateTextScale(item.MessageScale, "Event details", minimum: 90));
+                MessageScale: ValidateTextScale(item.MessageScale, "Event details", minimum: 90),
+                TitleColor: titleColor, MessageColor: messageColor,
+                EventDetailsColor: ValidateTextColor(item.EventDetailsColor, "Event date, time and location"));
         }
         if (item.Kind == "employee")
         {
@@ -334,7 +335,8 @@ internal sealed partial class PlaylistStore
             return new ProjectItem(item.Id, "employee", title, message, seconds, BackgroundAssetId: background,
                 AnnouncementTemplate: template, EmployeePhotoSide: side, EmployeePhotoPosition: position,
                 EmployeeScroll: item.EmployeeScroll == false ? false : null,
-                MessageScale: ValidateTextScale(item.MessageScale, "Employee story", minimum: 90));
+                MessageScale: ValidateTextScale(item.MessageScale, "Employee story", minimum: 90),
+                TitleColor: titleColor, MessageColor: messageColor);
         }
         if (title.Length > 100 || message.Length > 500 || (title.Length == 0 && message.Length == 0))
         {
@@ -352,7 +354,15 @@ internal sealed partial class PlaylistStore
         return new ProjectItem(item.Id, "announcement", title, message, seconds, BackgroundAssetId: background,
             AnnouncementTemplate: template, TitlePosition: titlePosition,
             TitleScale: ValidateTextScale(item.TitleScale, "Title"), MessageScale: ValidateTextScale(item.MessageScale, "Message"),
-            HideAnnouncementLabel: item.HideAnnouncementLabel == (template == "eltra-welcome") ? null : item.HideAnnouncementLabel);
+            HideAnnouncementLabel: item.HideAnnouncementLabel == (template == "eltra-welcome") ? null : item.HideAnnouncementLabel,
+            TitleColor: titleColor, MessageColor: messageColor);
+    }
+
+    private static string? ValidateTextColor(string? color, string field)
+    {
+        if (color is not null && (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(char.IsAsciiHexDigit)))
+            throw new ArgumentException($"{field} color must use #RRGGBB format.");
+        return color;
     }
 
     private static int? ValidateTextScale(int? scale, string field, int minimum = 50)
@@ -429,7 +439,8 @@ internal sealed partial class PlaylistStore
             background is null ? null : AssetUrl(background, "/api/player/media"), item.AnnouncementTemplate,
             item.Birthdays, item.BirthdayHighlightColor, item.TitlePosition, item.TitleScale, item.MessageScale,
             item.HideAnnouncementLabel, item.BirthdayTextScale, item.BirthdayCentered, item.EventDate, item.EventTime,
-            item.EventLocation, item.EmployeePhotoSide, item.EmployeePhotoPosition, item.EmployeeScroll);
+            item.EventLocation, item.EmployeePhotoSide, item.EmployeePhotoPosition, item.EmployeeScroll,
+            item.TitleColor, item.MessageColor, item.EventDetailsColor, item.BirthdayNameColor);
     }
 
     private static object ProjectDetail(MediaProject project) => new
@@ -509,7 +520,11 @@ internal sealed record ProjectItem(string Id, string Kind, string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventLocation = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoSide = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoPosition = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitleColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null);
 internal sealed record BirthdayEntry(string? Name, string? Date);
 internal sealed record ProjectAsset(string Id, string Kind, string Name, string ContentType);
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);
@@ -536,4 +551,8 @@ internal sealed record PlaybackItem(string Kind, string? Title = null, string? M
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventLocation = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoSide = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EmployeePhotoPosition = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? EmployeeScroll = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitleColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null);

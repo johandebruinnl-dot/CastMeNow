@@ -9,10 +9,11 @@
     return String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
   }
 
-  function text(tag, className, value) {
+  function text(tag, className, value, color) {
     const element = document.createElement(tag);
     element.className = className;
     element.textContent = value;
+    if (color) element.style.color = color;
     return element;
   }
 
@@ -91,7 +92,8 @@
     const content = document.createElement('div');
     content.className = 'birthday-content';
     const month = new Intl.DateTimeFormat(copy.locale, { month: 'long' }).format(now);
-    content.append(text('p', 'birthday-label', copy.label), text('h1', 'birthday-title', item.title?.trim() || copy.title(month)));
+    const title = text('h1', 'birthday-title', item.title?.trim() || copy.title(month), item.titleColor);
+    content.append(text('p', 'birthday-label', copy.label), title);
 
     if (entries.length) {
       const list = document.createElement('ul');
@@ -104,7 +106,8 @@
         const [entryMonth, entryDay] = entry.date.split('-').map(Number);
         const date = dateFormat.format(new Date(Date.UTC(2000, entryMonth - 1, entryDay)));
         row.classList.toggle('birthday-today', entry.date === today);
-        row.append(text('strong', 'birthday-name', entry.name), text('span', 'birthday-date', date));
+        row.append(text('strong', 'birthday-name', entry.name, item.birthdayNameColor),
+          text('span', 'birthday-date', date, item.birthdayNameColor));
         if (entry.date === today) row.append(text('span', 'birthday-today-label', copy.today));
         list.append(row);
       }

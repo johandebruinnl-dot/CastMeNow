@@ -46,6 +46,18 @@ const localSlideDuration = 10;
 const birthdaySlideDuration = 12;
 const extraSlideDuration = { event: 12, employee: 20 };
 const defaultBirthdayHighlight = '#dc4405';
+const textColorTargets = {
+    titleColor: '.announcement-copy strong, .announcement-template-title, .birthday-title, .extra-slide-title',
+    messageColor: '.announcement-copy p, .announcement-template-message, .event-description, .employee-story-text',
+    eventDetailsColor: '.event-details',
+    birthdayNameColor: '.birthday-content',
+};
+const textColorControls = Array.from(document.querySelectorAll('[data-text-color]'), group => ({
+    group,
+    field: group.dataset.textColor,
+    picker: group.querySelector('input'),
+    reset: group.querySelector('button'),
+}));
 const birthdayRowLimit = 120;
 const birthdayMonthLimit = 18;
 const birthdayDaysPerMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -452,7 +464,11 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
             logo.alt = announcementTemplates.get(brandId).name;
             slide.append(logo);
         }
-        if (!localSlide) announcementLayout.apply(slide, item);
+        if (!localSlide) {
+            if (item.titleColor) heading.style.color = item.titleColor;
+            if (item.messageColor) message.style.color = item.messageColor;
+            announcementLayout.apply(slide, item);
+        }
         screen.append(slide);
         motion?.play().catch(() => {});
         return;
@@ -488,6 +504,20 @@ function renderPreview(redraw = true) {
         : 'Select an item to see how it will look on the TV.';
     if (redraw) {
         drawScreen(previewScreen, item, assetFor(item?.assetId), assetFor(item?.backgroundAssetId));
+        updateTextColorControls(item);
+    }
+}
+
+function updateTextColorControls(item) {
+    for (const { group, field, picker, reset } of textColorControls) {
+        if (group.closest('[hidden]')) continue;
+        const custom = item?.[field];
+        reset.disabled = !custom;
+        const target = previewScreen.querySelector(textColorTargets[field]);
+        const channels = target && getComputedStyle(target).color.match(/\d+/g)?.slice(0, 3);
+        const theme = channels ? '#' + channels.map(channel => Number(channel).toString(16).padStart(2, '0')).join('') : '#ffffff';
+        const color = custom || theme;
+        if (picker.value !== color) picker.value = color;
     }
 }
 
@@ -500,6 +530,7 @@ function renderInspector() {
     $('item-settings').hidden = !item;
     $('announcement-fields').hidden = !isTextSlide;
     $('announcement-message-field').hidden = item?.kind !== 'announcement';
+    $('announcement-title-size-field').hidden = item?.kind !== 'announcement';
     $('birthday-fields').hidden = !isBirthday;
     $('event-fields').hidden = !isEvent;
     $('employee-fields').hidden = !isEmployee;
@@ -1531,6 +1562,13 @@ $('employee-scroll').addEventListener('change', event => editSelected('employeeS
 $('item-title-position').addEventListener('change', event => editSelected('titlePosition', event.target.value || null));
 $('item-title-scale').addEventListener('input', event => editTextScale('titleScale', event.target.valueAsNumber));
 $('item-message-scale').addEventListener('input', event => editTextScale('messageScale', event.target.valueAsNumber));
+for (const { field, picker, reset } of textColorControls) {
+    picker.addEventListener('input', () => editSelected(field, picker.value));
+    reset.addEventListener('click', () => {
+        editSelected(field, null);
+        picker.focus();
+    });
+}
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 const projectExportDialog = $('project-export-dialog');

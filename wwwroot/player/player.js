@@ -256,6 +256,8 @@ function showSlide(index) {
     }
     title.textContent = slide.title;
     message.textContent = slide.message;
+    title.style.color = slide.titleColor ?? '';
+    message.style.color = slide.messageColor ?? '';
     const templateImageUrl = branded ? '/player/brands/' + template + '-hero.jpg' : null;
     const moving = welcome && !slide.backgroundUrl;
     const imageUrl = moving ? null : slide.backgroundUrl ? images.get(slide.backgroundUrl) : templateImageUrl;
