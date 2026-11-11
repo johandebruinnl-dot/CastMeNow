@@ -2,7 +2,7 @@
 
 The agent runs on an existing Windows or Linux desktop. Connect the display, set it as the primary display if the machine has several, and run the agent in the signed-in graphical session. The controller and player need to reach each other over the trusted LAN or company VPN for the first download.
 
-On Windows, extract the Windows x64 bundle and run this in PowerShell from the extracted folder:
+On Windows, download the portable EXE or extract the Windows x64 ZIP. Run this in PowerShell from the folder containing the executable:
 
 ```powershell
 .\CastMeNow.PlayerAgent.exe --controller http://192.168.2.3:5080
@@ -41,6 +41,6 @@ dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-x64 --self-c
 dotnet publish .\PlayerAgent\PlayerAgent.csproj -c Release -r linux-arm64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -o .\PlayerAgent\dist\linux-arm64
 ```
 
-For Windows, archive only `CastMeNow.PlayerAgent.exe` and this README at the root of the ZIP. Name it `CastMeNow.PlayerAgent-win-x64-<version>.zip`. Publish it with `PlayerAgent\Installer\Publish-PlayerUpdate.ps1 -ZipPath <path>` before building the controller release.
+For Windows, archive only `CastMeNow.PlayerAgent.exe` and this README at the root of `CastMeNow.PlayerAgent-win-x64-<version>.zip`. Stage the ZIP and the identical standalone executable, named `CastMeNow.PlayerAgent-win-x64-<version>.exe`, in `PlayerAgent/dist` for manual downloads. Use `PlayerAgent\Installer\Publish-PlayerUpdate.ps1 -ZipPath <path>` when releasing a signed automatic update.
 
-For each Linux build, archive `CastMeNow.PlayerAgent`, this README, and `LICENSE` at the root of `PlayerAgent/dist/CastMeNow.PlayerAgent-linux-<architecture>-<version>.tar.gz`. Preserve the executable permission and use the same version in the controller’s Linux download configuration.
+For each Linux build, archive `CastMeNow.PlayerAgent`, this README, and `LICENSE` at the root of `PlayerAgent/dist/CastMeNow.PlayerAgent-linux-<architecture>-<version>.tar.gz`. Preserve the executable permission and use the same version in the controller’s manual download configuration. The controller’s scheduled update route selects its own release version.

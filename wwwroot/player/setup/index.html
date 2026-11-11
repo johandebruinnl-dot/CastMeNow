@@ -23,14 +23,17 @@
         <p>Download the player for your device. For the Windows ZIP or Linux archive, extract it and follow the included README using the controller address below.</p>
         <ul>
             <li><a href="/api/controller/agent-downloads/windows-msi?manual=true" download>Windows x64 (MSI)</a></li>
+            <li><a href="/api/controller/agent-downloads/windows-exe" download>Windows x64 (EXE)</a></li>
             <li><a href="/api/controller/agent-downloads/windows-x64?manual=true" download>Windows x64 (ZIP)</a></li>
-            <li><a href="/api/controller/agent-downloads/linux-x64" download>Linux x64 (TAR.GZ)</a></li>
-            <li><a href="/api/controller/agent-downloads/linux-arm64" download>Linux ARM64 for Raspberry Pi (TAR.GZ)</a></li>
+            <li><a href="/api/controller/agent-downloads/linux-x64?manual=true" download>Linux x64 (TAR.GZ)</a></li>
+            <li><a href="/api/controller/agent-downloads/linux-arm64?manual=true" download>Linux ARM64 for Raspberry Pi (TAR.GZ)</a></li>
         </ul>
         <label for="controller-address">Controller address</label>
         <input id="controller-address" type="text" readonly placeholder="Use the address in your browser">
         <p>To install the Windows MSI using this address, run this from the download folder under the account that runs the player.</p>
         <pre><code id="windows-msi-command"></code></pre>
+        <p>For the portable Windows EXE, run this in PowerShell from its folder.</p>
+        <pre><code id="windows-exe-command"></code></pre>
         <p><a href="/player/">Open browser player</a> · <a href="/mytv">My TV pairing</a></p>
     </main>
     <script>
@@ -39,6 +42,8 @@
             addressInput.value = address;
             document.getElementById('windows-msi-command').textContent =
                 'msiexec.exe /i "CastMeNow.PlayerAgent-win-x64.msi" CONTROLLERURL="' + address + '"';
+            document.getElementById('windows-exe-command').textContent =
+                '.\\CastMeNow.PlayerAgent.exe --controller "' + address + '"';
         }
         showAddress(window.location.origin);
         fetch('/api/player/controller-address').then(function (response) {

@@ -7,11 +7,12 @@ const long maxMultipartRequestBytes = 110L * 1024 * 1024;
 const string serviceName = "CastMeNow";
 const string windowsAgentInstallerPath = "/api/controller/agent-downloads/windows-msi";
 const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows-x64";
+const string windowsAgentExePath = "/api/controller/agent-downloads/windows-exe";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
-const string linuxAgentVersion = "1.3.6";
-const string linuxAgentFile = "CastMeNow.PlayerAgent-linux-x64-" + linuxAgentVersion + ".tar.gz";
-const string linuxArmAgentFile = "CastMeNow.PlayerAgent-linux-arm64-" + linuxAgentVersion + ".tar.gz";
+const string manualAgentVersion = "1.3.7";
+const string linuxScheduledAgentVersion = "1.3.6";
+const string manualWindowsAgent = "CastMeNow.PlayerAgent-win-x64-" + manualAgentVersion;
 
 var isWindowsService = WindowsServiceHelpers.IsWindowsService();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -72,7 +73,7 @@ app.Use(async (context, next) =>
 {
     var path = context.Request.Path;
     var isRead = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
-    var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath
+    var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath or windowsAgentExePath
         or linuxAgentDownloadPath or linuxArmAgentDownloadPath);
     var isPlayerPath = path.StartsWithSegments("/player")
         || path.StartsWithSegments("/api/player")
@@ -179,30 +180,19 @@ app.MapGet("/api/player/controller-address", () => controllerSettings.Read());
 // Older agents use the original Windows URLs to fetch the exact bytes named by their signed manifests.
 app.MapMethods(windowsAgentInstallerPath, ["GET", "HEAD"],
     (bool? manual) => AgentDownload("application/octet-stream", "CastMeNow.PlayerAgent-win-x64.msi", manual == true
-        ? ["CastMeNow.PlayerAgent-win-x64-1.3.3.msi", "update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]
+        ? [manualWindowsAgent + ".msi", "CastMeNow.PlayerAgent-win-x64-1.3.3.msi", "update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]
         : ["update-windows-x64.msi", "CastMeNow.PlayerAgent-win-x64-1.2.0.msi"]));
 app.MapMethods(windowsAgentDownloadPath, ["GET", "HEAD"],
     (bool? manual) => AgentDownload("application/zip", "CastMeNow.PlayerAgent-win-x64.zip", manual == true
-        ? ["CastMeNow.PlayerAgent-win-x64-1.3.3.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
+        ? [manualWindowsAgent + ".zip", "CastMeNow.PlayerAgent-win-x64-1.3.3.zip", "CastMeNow.PlayerAgent-win-x64.zip"]
         : ["CastMeNow.PlayerAgent-win-x64.zip"]));
-app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response) =>
-{
-    if (File.Exists(AgentArtifactPath(linuxAgentFile)))
-    {
-        response.Headers["X-CastMeNow-Agent-Version"] = linuxAgentVersion;
-        return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz", linuxAgentFile);
-    }
-
-    return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-x64.tar.gz", "CastMeNow.PlayerAgent-linux-x64.tar.gz");
-});
-app.MapMethods(linuxArmAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response) =>
-{
-    if (File.Exists(AgentArtifactPath(linuxArmAgentFile)))
-    {
-        response.Headers["X-CastMeNow-Agent-Version"] = linuxAgentVersion;
-    }
-    return AgentDownload("application/gzip", "CastMeNow.PlayerAgent-linux-arm64.tar.gz", linuxArmAgentFile);
-});
+app.MapMethods(windowsAgentExePath, ["GET", "HEAD"],
+    () => AgentDownload("application/octet-stream", "CastMeNow.PlayerAgent.exe", manualWindowsAgent + ".exe"));
+// Linux scheduled updates use the unqualified URL and compare its version header.
+app.MapMethods(linuxAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response, bool? manual) =>
+    LinuxAgentDownload(response, "x64", manual == true, "CastMeNow.PlayerAgent-linux-x64.tar.gz"));
+app.MapMethods(linuxArmAgentDownloadPath, ["GET", "HEAD"], (HttpResponse response, bool? manual) =>
+    LinuxAgentDownload(response, "arm64", manual == true));
 app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publish: false));
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
 app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));
@@ -542,6 +532,16 @@ static IResult AgentDownload(string contentType, string downloadName, params str
     return path is not null
         ? Results.File(path, contentType, fileDownloadName: downloadName, enableRangeProcessing: true)
         : Results.NotFound(new { error = "This player package is not included in this controller build." });
+}
+
+static IResult LinuxAgentDownload(HttpResponse response, string architecture, bool manual, string? fallback = null)
+{
+    var stem = $"CastMeNow.PlayerAgent-linux-{architecture}";
+    var manualFile = $"{stem}-{manualAgentVersion}.tar.gz";
+    var version = manual && File.Exists(AgentArtifactPath(manualFile)) ? manualAgentVersion : linuxScheduledAgentVersion;
+    var fileName = $"{stem}-{version}.tar.gz";
+    if (File.Exists(AgentArtifactPath(fileName))) response.Headers["X-CastMeNow-Agent-Version"] = version;
+    return AgentDownload("application/gzip", stem + ".tar.gz", fallback is null ? [fileName] : [fileName, fallback]);
 }
 
 static string AgentArtifactPath(string fileName) => Path.Combine(AppContext.BaseDirectory, "PlayerAgent", "dist", fileName);

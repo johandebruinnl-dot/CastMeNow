@@ -74,7 +74,8 @@ try {
         $rsa.ImportPkcs8PrivateKey($keyBytes, [ref] $bytesRead)
     }
     finally { [Array]::Clear($keyBytes, 0, $keyBytes.Length) }
-    if ($rsa.ExportSubjectPublicKeyInfoPem().Trim() -ne [IO.File]::ReadAllText($publicKey).Trim()) {
+    $embeddedKey = [IO.File]::ReadAllText($publicKey).Replace("`r`n", "`n").Trim()
+    if ($rsa.ExportSubjectPublicKeyInfoPem().Trim() -cne $embeddedKey) {
         throw 'The signing key does not match the public key embedded in the player.'
     }
 
@@ -106,6 +107,6 @@ try {
 }
 finally {
     $rsa.Dispose()
-    [IO.File]::Delete($tempPackage)
-    [IO.File]::Delete($tempManifest)
+    if (Test-Path -LiteralPath $tempPackage -PathType Leaf) { [IO.File]::Delete($tempPackage) }
+    if (Test-Path -LiteralPath $tempManifest -PathType Leaf) { [IO.File]::Delete($tempManifest) }
 }

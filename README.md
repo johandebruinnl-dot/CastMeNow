@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.9.0. The Linux x64 and ARM64 downloads are agent 1.3.6. The Windows downloads are agent 1.3.3.
+The controller source is version 1.9.1. **Downloads** offers Player Agent 1.3.7 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
 
 ## Run on Windows
 
@@ -31,7 +31,7 @@ Choose **Event** to add a date, time, location, and description. **New Employee*
 
 Set the Event details or employee story to 90–175% of the default size. Installed players need agent 1.3.1 for these size controls.
 
-In **Slide settings**, open the color picker beside the text size to choose a palette color or a custom color. Date, time, and location share a color on Event slides. Birthday list color applies to the names and dates. **Use default** restores the template’s color for that field. Browser and paired-TV players load the colors from the controller. Installed Windows and Linux players need a separate agent update to display the colors.
+In **Slide settings**, open the color picker beside the text size to choose a palette color or a custom color. Date, time, and location share a color on Event slides. Birthday list color applies to the names and dates. **Use default** restores the template’s color for that field. Browser and paired-TV players load the colors from the controller. Installed Windows and Linux players need Player Agent 1.3.7 or later to display the colors.
 
 Use **Copy project** and enter a unique name to open an independently editable copy of the selected saved project, including its slide settings and entire media library. Save any draft changes before copying if you want them included.
 
