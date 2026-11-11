@@ -237,6 +237,8 @@ projects.MapGet("", () => store.GetProjects());
 projects.MapPost("", (ProjectCreate edit) => Handle(() => Results.Ok(store.CreateProject(edit))));
 projects.MapGet("/{id}", (string id) => ProjectResult(store.GetProject(id)));
 projects.MapPut("/{id}", (string id, ProjectEdit edit) => Handle(() => ProjectResult(store.SaveProject(id, edit))));
+projects.MapPost("/{id}/copy", (HttpRequest request, string id, ProjectCreate edit) =>
+    HandleEditor(request, () => ProjectResult(store.CopyProject(id, edit))));
 projects.MapDelete("/{id}", (HttpContext context, string id) =>
 {
     if (!HasEditorHeader(context.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);

@@ -1,2 +1,3 @@
 *.js -text -diff
+*.mjs -text -diff
 *-LICENSE.txt -text

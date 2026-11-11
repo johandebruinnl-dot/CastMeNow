@@ -399,17 +399,22 @@ main { padding-block: 1.35rem 3rem; }
     left: -10000px;
     pointer-events: none;
 }
-.screen.project-export-surface {
+.screen.project-export-surface,
+.screen.project-video-surface {
     width: 1600px;
     height: 900px;
     border-radius: 0;
 }
-.project-export-surface .announcement-template[data-template="eltra"]::after { display: none; }
-.project-export-surface .announcement-template[data-template="eltra"] .project-export-circuits {
+.project-export-surface .announcement-template[data-template="eltra"]::after,
+.project-video-surface .announcement-template[data-template="eltra"]::after { display: none; }
+.project-export-circuits {
     z-index: 1;
     object-position: top center;
 }
-.project-export-surface .employee-story { overflow: hidden; }
+.project-export-surface .employee-story,
+.project-video-surface .employee-story { overflow: hidden; }
+.project-video-surface[data-background-only] .announcement-template::before,
+.project-video-surface[data-background-only] .announcement-template::after { visibility: hidden; }
 .announcement-screen {
     position: absolute;
     inset: 0;

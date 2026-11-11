@@ -31,11 +31,13 @@ Choose **Event** to add a date, time, location, and description. **New Employee*
 
 Set the Event details or employee story to 90–175% of the default size. Installed players need agent 1.3.1 for these size controls.
 
+Use **Copy project** and enter a unique name to open an independently editable copy of the selected saved project, including its slide settings and entire media library. Save any draft changes before copying if you want them included.
+
 Use **Delete project** to remove the selected saved project after confirming. Publish a different project before deleting the one currently on air.
 
 In **Registered Players**, select a retired device and choose **Remove player**. This also unpairs a TV. An installed agent can register again if it reconnects.
 
-Use **Export project** to save the current draft as a widescreen PDF, PowerPoint, or Windows screen saver. Edge and Chrome can open a Save As dialog when you use the local controller address. The screen saver keeps video and animations. PDF and PowerPoint use still frames, and all three formats show setup messages for traffic and weather.
+Use **Export project** to save the current draft as a widescreen PDF, PowerPoint, MP4, or Windows screen saver. Edge and Chrome can open a Save As dialog when you use the local controller address. MP4 export requires a browser with H.264 encoding support. It plays one pass through the slides, including muted video and animations. PDF and PowerPoint use still frames. Traffic and weather show informational slides because their live data depends on the player’s location.
 
 Use the theme switch next to **Open TV player** to choose the controller’s daylight or dark appearance.
 

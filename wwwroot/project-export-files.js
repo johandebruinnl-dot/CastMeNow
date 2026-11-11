@@ -7,6 +7,7 @@
         pdf: { description: 'PDF document', mime: 'application/pdf' },
         pptx: { description: 'PowerPoint presentation', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
         scr: { description: 'Windows screen saver', mime: 'application/octet-stream' },
+        mp4: { description: 'MP4 video', mime: 'video/mp4' },
     };
 
     function metadataText(value) {
@@ -37,29 +38,34 @@
         }
     }
 
-    async function saveScreenSaver(projectName, response, destination) {
-        if (destination) {
-            let file;
-            try {
-                file = await destination.createWritable();
-            } catch (error) {
-                if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
-            }
-            if (file) {
-                if (response.body) await response.body.pipeTo(file);
-                else await file.close();
-                return true;
-            }
+    async function openWritable(destination) {
+        if (!destination) return undefined;
+        try {
+            return await destination.createWritable();
+        } catch (error) {
+            if (error.name !== 'SecurityError' && error.name !== 'NotAllowedError') throw error;
         }
+    }
 
+    function download(format, projectName, blob) {
         const link = document.createElement('a');
-        const url = URL.createObjectURL(await response.blob());
+        const url = URL.createObjectURL(blob);
         link.href = url;
-        link.download = downloadName(metadataText(projectName), 'scr');
+        link.download = downloadName(metadataText(projectName), format);
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+
+    async function saveScreenSaver(projectName, response, destination) {
+        const file = await openWritable(destination);
+        if (file) {
+            if (response.body) await response.body.pipeTo(file);
+            else await file.close();
+            return true;
+        }
+        download('scr', projectName, await response.blob());
         return false;
     }
 
@@ -115,5 +121,5 @@
         else await pptx.writeFile({ fileName });
     }
 
-    window.projectExportFiles = { pick, save, saveScreenSaver };
+    window.projectExportFiles = { pick, save, saveScreenSaver, openWritable, download };
 })();

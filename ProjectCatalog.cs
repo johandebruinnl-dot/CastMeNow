@@ -45,6 +45,30 @@ internal sealed partial class PlaylistStore
         }
     }
 
+    public object? CopyProject(string id, ProjectCreate edit)
+    {
+        lock (gate)
+        {
+            var source = FindProject(id);
+            if (source is null) return null;
+
+            var copy = source with
+            {
+                Id = NewId(),
+                Name = ProjectName(edit.Name),
+                UpdatedAt = DateTimeOffset.UtcNow,
+                Items = source.Items.Select(item => item with
+                {
+                    Id = NewId(),
+                    Birthdays = item.Birthdays?.ToArray()
+                }).ToArray(),
+                Media = source.Media.ToArray()
+            };
+            Commit(state with { Projects = Projects with { Saved = [.. Projects.Saved, copy] } });
+            return ProjectDetail(copy);
+        }
+    }
+
     public object? SaveProject(string id, ProjectEdit edit)
     {
         lock (gate)

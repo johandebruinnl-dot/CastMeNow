@@ -13,6 +13,8 @@
     <script src="/player/extra-slides.js" defer></script>
     <script src="/project-export-files.js" defer></script>
     <script src="/project-export.js" defer></script>
+    <script src="/project-video-slides.js" defer></script>
+    <script src="/project-video-export.js" defer></script>
     <script src="/controller.js" defer></script>
 </head>
 <body>
@@ -83,6 +85,7 @@
                     </div>
                     <div class="project-actions">
                         <button class="button danger" id="delete-project" type="button">Delete project</button>
+                        <button class="button secondary" id="copy-project" type="button" aria-haspopup="dialog">Copy project</button>
                         <button class="button secondary" id="export-project" type="button" aria-haspopup="dialog">Export project</button>
                         <button class="button secondary" id="save-project" type="button">Save project</button>
                         <div class="publish-split">
@@ -512,11 +515,12 @@
     <dialog id="project-export-dialog" aria-labelledby="project-export-heading">
         <div class="dialog-body">
             <h2 id="project-export-heading">Export project</h2>
-            <p class="hint">Save the current draft in slide order. PDF and PowerPoint use still frames. A Windows screen saver plays videos and animations. Traffic and weather show setup slides in all formats.</p>
+            <p class="hint">Save the current draft in slide order. MP4 and Windows screen saver exports play videos and animations. PDF and PowerPoint use still frames. Traffic and weather show setup slides in all formats.</p>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-project-export" type="button" autofocus>Cancel</button>
                 <button class="button secondary" id="export-project-pdf" type="button">Export to PDF</button>
                 <button class="button secondary" id="export-project-pptx" type="button">Export to PowerPoint</button>
+                <button class="button secondary" id="export-project-mp4" type="button">Export to MP4</button>
                 <button class="button primary" id="export-project-scr" type="button">Export to Windows screen saver</button>
             </div>
         </div>
@@ -535,16 +539,16 @@
         </form>
     </dialog>
 
-    <dialog id="project-dialog" aria-labelledby="new-project-heading">
+    <dialog id="project-dialog" aria-labelledby="new-project-heading" aria-describedby="new-project-hint">
         <form id="new-project-form" class="dialog-body">
             <h2 id="new-project-heading">New project</h2>
-            <p class="hint">Give this cycle a name so you can find it later.</p>
+            <p class="hint" id="new-project-hint">Give this cycle a name so you can find it later.</p>
             <label for="new-project-name">Project name</label>
-            <input id="new-project-name" type="text" required maxlength="100" autocomplete="off">
+            <input id="new-project-name" type="text" required maxlength="100" autocomplete="off" aria-describedby="new-project-error" autofocus>
             <p class="error" id="new-project-error" role="alert"></p>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-project" type="button">Cancel</button>
-                <button class="button primary" type="submit">Create project</button>
+                <button class="button primary" id="submit-project-name" type="submit">Create project</button>
             </div>
         </form>
     </dialog>

@@ -10,6 +10,8 @@ const birthdayRows = $('birthday-rows');
 const addBirthdayRow = $('add-birthday-row');
 const birthdayHighlightInput = $('birthday-highlight');
 const newProjectForm = $('new-project-form');
+const newProjectName = $('new-project-name');
+const newProjectError = $('new-project-error');
 const mediaForm = $('media-form');
 const previewScreen = $('preview-screen');
 const mediaPreview = $('media-preview');
@@ -51,6 +53,7 @@ const birthdayMonths = Array.from({ length: 12 }, (_, month) => new Date(2000, m
 
 let projects = [];
 let project = null;
+let copySourceId = null;
 let activeProjectId = null;
 let publishedVersion = 0;
 let publications = [];
@@ -234,6 +237,7 @@ function updateProjectActions() {
     const isPublished = project && isProjectPublished(project.id);
     $('delete-project').disabled = busy || !project || isPublished;
     $('delete-project').title = isPublished ? 'Publish another project to the same destinations before deleting this one.' : '';
+    $('copy-project').disabled = busy || !project;
     $('export-project').disabled = busy || !project?.items.length;
     $('save-project').disabled = busy || !dirty;
     updatePublishButton();
@@ -348,7 +352,7 @@ function renderSequence() {
     $('move-down').disabled = index < 0 || index === items.length - 1;
 }
 
-function drawScreen(screen, item, asset, background) {
+function drawScreen(screen, item, asset, background, { playback = false, now, language = 'en' } = {}) {
     screen.replaceChildren();
     if (!item) {
         const placeholder = document.createElement('p');
@@ -361,8 +365,9 @@ function drawScreen(screen, item, asset, background) {
         screen.append(birthdaySlides.create(item, {
             templateId: announcementTemplateId(item),
             backgroundUrl: background?.url,
-            language: 'en',
-            celebrate: screen === previewScreen,
+            language,
+            celebrate: playback || screen === previewScreen,
+            now,
         }));
         return;
     }
@@ -370,7 +375,7 @@ function drawScreen(screen, item, asset, background) {
         const slide = extraSlides.create(item, {
             templateId: announcementTemplateId(item),
             backgroundUrl: background?.url,
-            language: 'en',
+            language,
         });
         screen.append(slide);
         if (item.kind === 'employee' && item.employeeScroll !== false
@@ -392,7 +397,14 @@ function drawScreen(screen, item, asset, background) {
         }
         const imageUrl = background?.url || (brandId ? '/player/brands/' + brandId + '-hero.jpg' : null);
         let motion;
-        if (welcome && !background && screen === previewScreen) {
+        if (welcome && !background && playback) {
+            const image = document.createElement('img');
+            image.className = 'announcement-template-image';
+            image.dataset.motionSource = '/player/brands/eltra-motion.mp4';
+            image.alt = '';
+            slide.append(image);
+            slide.toggleAttribute('data-welcome-motion', true);
+        } else if (welcome && !background && screen === previewScreen) {
             motion = document.createElement('video');
             motion.className = 'announcement-template-image';
             motion.muted = motion.defaultMuted = motion.loop = motion.autoplay = motion.playsInline = true;
@@ -418,10 +430,18 @@ function drawScreen(screen, item, asset, background) {
             heading.className = 'announcement-template-title';
             message.className = 'announcement-template-message';
         }
-        eyebrow.textContent = localSlide ? 'Local update' : 'Announcement';
+        const dutch = language === 'nl';
+        eyebrow.textContent = localSlide ? (dutch ? 'Lokale informatie' : 'Local update')
+            : (dutch ? 'Mededeling' : 'Announcement');
         eyebrow.hidden = !localSlide && (item.hideAnnouncementLabel ?? welcome);
-        heading.textContent = localSlide ? kindLabel[item.kind] : (item.title || (item.message ? '' : 'Your announcement'));
-        message.textContent = localSlide ? 'Uses the country and postal code saved for each player.' : (item.message || '');
+        heading.textContent = localSlide && dutch ? (item.kind === 'weather' ? 'Weer' : 'Verkeer')
+            : localSlide ? kindLabel[item.kind] : (item.title || (item.message ? '' : 'Your announcement'));
+        if (localSlide && playback) {
+            message.textContent = dutch ? 'Deze dia heeft een live controllerverbinding nodig.'
+                : 'This slide requires a live controller connection.';
+        } else {
+            message.textContent = localSlide ? 'Uses the country and postal code saved for each player.' : (item.message || '');
+        }
         copy.append(eyebrow, heading, message);
         slide.append(copy);
         if (templateId) {
@@ -440,6 +460,10 @@ function drawScreen(screen, item, asset, background) {
         return;
     }
     if (item.kind === 'video') {
+        if (playback) {
+            screen.dataset.videoSource = asset.url;
+            return;
+        }
         const video = document.createElement('video');
         video.src = asset.url;
         video.controls = true;
@@ -1080,13 +1104,26 @@ async function exportProject(format) {
             }
             savedToFile = await projectExportFiles.saveScreenSaver(name, response, handle);
         } else {
-            await projectExport.create(format, name, handle, project.items, (surface, item) => {
+            const playback = format === 'mp4';
+            let playbackOptions;
+            if (playback) {
+                const { defaultLanguage } = await requestState('/api/player/controller-address');
+                playbackOptions = { playback, now: new Date(), language: defaultLanguage };
+            }
+            const render = (surface, item) => {
                 const asset = assetFor(item.assetId);
-                drawScreen(surface, item, asset, assetFor(item.backgroundAssetId));
-                return item.title || asset?.name || kindLabel[item.kind];
-            }, (slide, total) => {
+                drawScreen(surface, item, asset, assetFor(item.backgroundAssetId), playbackOptions);
+                const title = item.title || asset?.name || kindLabel[item.kind];
+                return playback ? { title, duration: item.seconds ?? slideDuration(item) } : title;
+            };
+            const progress = (slide, total) => {
                 editorFeedback.textContent = `Exporting slide ${slide} of ${total}…`;
-            });
+            };
+            if (playback) {
+                savedToFile = await projectVideoExport.create(name, handle, project.items, render, progress);
+            } else {
+                await projectExport.create(format, name, handle, project.items, render, progress);
+            }
         }
     } catch (error) {
         editorFeedback.textContent = '';
@@ -1360,30 +1397,56 @@ mediaForm.addEventListener('submit', async event => {
     }
 });
 
+function showProjectNameDialog(source) {
+    copySourceId = source?.id ?? null;
+    newProjectForm.reset();
+    newProjectError.textContent = '';
+    newProjectName.removeAttribute('aria-invalid');
+    $('new-project-heading').textContent = source ? 'Copy project' : 'New project';
+    $('submit-project-name').textContent = source ? 'Create copy' : 'Create project';
+    $('new-project-hint').textContent = source
+        ? `Name the copy of “${source.name}”.${dirty ? ' Opening the copy will discard unsaved edits to this project.' : ''}`
+        : 'Give this cycle a name so you can find it later.';
+    newProjectDialog.showModal();
+}
+
 $('new-project').addEventListener('click', () => {
-    if (canLeaveProject()) {
-        newProjectForm.reset();
-        $('new-project-error').textContent = '';
-        newProjectDialog.showModal();
-    }
+    if (canLeaveProject()) showProjectNameDialog();
 });
+$('copy-project').addEventListener('click', () => showProjectNameDialog(project));
 $('cancel-project').addEventListener('click', () => newProjectDialog.close());
+newProjectName.addEventListener('input', () => {
+    newProjectError.textContent = '';
+    newProjectName.removeAttribute('aria-invalid');
+});
+
+function showProjectNameError(message) {
+    newProjectError.textContent = message;
+    newProjectName.setAttribute('aria-invalid', 'true');
+    newProjectName.focus();
+}
+
 newProjectForm.addEventListener('submit', async event => {
     event.preventDefault();
-    const name = $('new-project-name').value.trim();
+    const name = newProjectName.value.trim();
     if (!name) {
-        $('new-project-error').textContent = 'Enter a project name.';
+        showProjectNameError('Enter a project name.');
         return;
     }
+    const copying = copySourceId !== null;
+    const path = copying ? projectPath(copySourceId) + '/copy' : '/api/controller/projects';
     await workspaceAction(async () => {
         newProjectForm.inert = true;
+        newProjectError.textContent = '';
         try {
-            const created = await requestState('/api/controller/projects', { name });
-            projects.push({ id: created.id, name: created.name });
+            const created = await requestState(path, { name });
+            projects.unshift({ id: created.id, name: created.name });
             showProject(created);
+            if (copying) editorFeedback.textContent = 'Project copied.';
             newProjectDialog.close();
         } catch (error) {
-            $('new-project-error').textContent = error.message;
+            newProjectForm.inert = false;
+            showProjectNameError(error.message);
         } finally {
             newProjectForm.inert = false;
         }
@@ -1472,7 +1535,7 @@ $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 const projectExportDialog = $('project-export-dialog');
 $('export-project').addEventListener('click', () => projectExportDialog.showModal());
 $('cancel-project-export').addEventListener('click', () => projectExportDialog.close());
-for (const format of ['pdf', 'pptx', 'scr']) {
+for (const format of ['pdf', 'pptx', 'mp4', 'scr']) {
     $('export-project-' + format).addEventListener('click', () => {
         projectExportDialog.close();
         workspaceAction(() => exportProject(format));

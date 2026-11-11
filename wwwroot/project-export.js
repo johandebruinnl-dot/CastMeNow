@@ -54,8 +54,8 @@
         video.load();
     }
 
-    async function snapshots(surface, title) {
-        const eltra = surface.querySelector('.announcement-template[data-template="eltra"]');
+    function prepareSnapshot(surface) {
+        const eltra = surface.querySelector('.announcement-template[data-template="eltra"]:not([data-welcome-motion])');
         if (eltra) {
             const circuits = document.createElement('img');
             circuits.className = 'announcement-template-image project-export-circuits';
@@ -63,6 +63,12 @@
             circuits.alt = '';
             eltra.prepend(circuits);
         }
+    }
+
+    const loadSnapshots = () => load(vendor + 'html-to-image.js');
+
+    async function snapshots(surface, title) {
+        prepareSnapshot(surface);
         const video = surface.querySelector('video');
         if (video) await freezeVideo(video);
         await Promise.all(Array.from(surface.querySelectorAll('img'), image => image.decode()));
@@ -97,7 +103,7 @@
         document.body.append(holder);
         try {
             await Promise.all([
-                load(vendor + 'html-to-image.js'),
+                loadSnapshots(),
                 load(vendor + writers[format]),
             ]);
             const slides = [];
@@ -112,5 +118,5 @@
         }
     }
 
-    window.projectExport = { create };
+    window.projectExport = { create, loadSnapshots, prepareSnapshot };
 })();
