@@ -401,6 +401,7 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
             const image = document.createElement('img');
             image.className = 'announcement-template-image';
             image.dataset.motionSource = '/player/brands/eltra-motion.mp4';
+            image.src = imageUrl;
             image.alt = '';
             slide.append(image);
             slide.toggleAttribute('data-welcome-motion', true);
