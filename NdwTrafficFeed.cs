@@ -3,7 +3,8 @@ using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
 
-internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = null, NdwVildLookup? vild = null, bool dutch = false)
+internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = null, NdwVildLookup? vild = null, bool dutch = false,
+    NwbRoadLookup? nwb = null)
 {
     private const string Endpoint = "https://opendata.ndw.nu/actueel_beeld.xml.gz";
     private const int MaxCompressedBytes = 2 * 1024 * 1024;
@@ -54,10 +55,33 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
             .DistinctBy(item => item.Record.SituationNumber).Take(3).ToArray();
         var expiresAt = selected.Select(item => item.Record.ActiveUntil)
             .Append(available.PublishedAt + MaximumAge).Min();
-        var incidents = selected.Select(item => new LocalTrafficIncident(
-            item.Record.Road is null ? $"{item.Record.Description} ({FormatDistance(item.Distance)})" : item.Record.Description,
-            item.Record.Road, null, item.Record.Category, item.Record.KilometerMarker)).ToArray();
+        var incidents = await Task.WhenAll(selected.Select(item => DescribeIncident(item.Record, item.Distance, cancellationToken)));
+        if (expiresAt <= time.GetUtcNow()) return null;
         return new LocalTraffic("NDW", available.FetchedAt, expiresAt, incidents);
+    }
+
+    private async Task<LocalTrafficIncident> DescribeIncident(TrafficRecord record, double distance, CancellationToken cancellationToken)
+    {
+        if (record.Road is not null)
+            return new(record.Description, record.Road, null, record.Category, record.KilometerMarker);
+
+        if (record.GeometryOnly && nwb is not null && await nwb.MatchAsync(record.Paths, cancellationToken) is { } estimate)
+            return new(record.Description, FormatEstimatedRoad(estimate), null, record.Category);
+
+        return new($"{record.Description} ({FormatDistance(distance)})", null, null, record.Category);
+    }
+
+    private string FormatEstimatedRoad(NwbRoadMatch estimate)
+    {
+        var qualifier = dutch ? "geschat" : "estimated";
+        if (estimate.EstimatedFromKm is not { } from || estimate.EstimatedToKm is not { } to)
+            return $"{estimate.Label} ({qualifier})";
+
+        // This display label also reaches installed players that already relay the road field.
+        var format = dutch ? CultureInfo.GetCultureInfo("nl-NL") : CultureInfo.InvariantCulture;
+        var start = from.ToString("F1", format);
+        var end = to.ToString("F1", format);
+        return $"{estimate.Label} ({qualifier} km {start}–{end})";
     }
 
     private async Task<Snapshot?> FetchAsync(CancellationToken cancellationToken)
@@ -130,8 +154,11 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
                     ? referenced.KilometerMarker : null;
                 var detail = road is not null && consistentRoad ? LocationDetail(referenced.LocationDetail, carriageways) : null;
                 var description = detail is null ? category.Description : $"{category.Description} ({detail})";
+                var geometryOnly = road is null && paths is [{ Length: >= 2 }]
+                    && location.Descendants().All(element => element.Name.Namespace == Location
+                        && element.Name.LocalName is "locationContainedInItinerary" or "location" or "gmlLineString" or "posList");
                 records.Add(new(situationNumber, description, road, marker,
-                    category.Name, category.Severity, activeUntil, paths));
+                    category.Name, category.Severity, activeUntil, paths, geometryOnly));
             }
         }
 
@@ -208,9 +235,9 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         };
     }
 
-    private static Coordinate[][] ReadPaths(XElement location)
+    private static NwbCoordinate[][] ReadPaths(XElement location)
     {
-        var paths = new List<Coordinate[]>();
+        var paths = new List<NwbCoordinate[]>();
         foreach (var latitude in location.Descendants(Location + "latitude"))
         {
             if (ReadCoordinate(latitude.Value, (string?)latitude.Parent?.Element(Location + "longitude")) is { } point)
@@ -228,7 +255,7 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
                 continue;
 
             // NDW's WGS 84 and EPSG:4326 line strings use latitude before longitude.
-            var path = new List<Coordinate>(values.Length / dimensions);
+            var path = new List<NwbCoordinate>(values.Length / dimensions);
             for (var index = 0; index < values.Length; index += dimensions)
             {
                 if (ReadCoordinate(values[index], values[index + 1]) is not { } point) break;
@@ -239,12 +266,12 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         return paths.ToArray();
     }
 
-    private static Coordinate? ReadCoordinate(string? latitude, string? longitude) =>
+    private static NwbCoordinate? ReadCoordinate(string? latitude, string? longitude) =>
         double.TryParse(latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)
         && double.TryParse(longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)
         && lat is >= 50 and <= 54 && lon is >= 2 and <= 8 ? new(lat, lon) : null;
 
-    private static double DistanceKm(Coordinate[][] paths, double latitude, double longitude)
+    private static double DistanceKm(NwbCoordinate[][] paths, double latitude, double longitude)
     {
         var kmPerLongitude = 111.32 * Math.Cos(latitude * Math.PI / 180);
         var nearestSquared = double.PositiveInfinity;
@@ -267,7 +294,7 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         }
         return Math.Sqrt(nearestSquared);
 
-        (double X, double Y) Project(Coordinate point) =>
+        (double X, double Y) Project(NwbCoordinate point) =>
             ((point.Longitude - longitude) * kmPerLongitude, (point.Latitude - latitude) * 110.574);
     }
 
@@ -281,8 +308,7 @@ internal sealed class NdwTrafficFeed(HttpClient client, TimeProvider? clock = nu
         DateTimeOffset.TryParse(value?.Value, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var timestamp) ? timestamp : null;
 
-    private readonly record struct Coordinate(double Latitude, double Longitude);
     private sealed record TrafficRecord(int SituationNumber, string Description, string? Road, double? KilometerMarker,
-        string Category, int Severity, DateTimeOffset ActiveUntil, Coordinate[][] Paths);
+        string Category, int Severity, DateTimeOffset ActiveUntil, NwbCoordinate[][] Paths, bool GeometryOnly);
     private sealed record Snapshot(DateTimeOffset PublishedAt, DateTimeOffset FetchedAt, List<TrafficRecord> Records);
 }

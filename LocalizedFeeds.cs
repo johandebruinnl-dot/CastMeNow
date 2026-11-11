@@ -43,7 +43,8 @@ internal sealed class LocalizedFeeds
         weatherHttp = httpClient ?? WeatherHttp;
         trafficHttp = httpClient ?? TrafficHttp;
         if (bool.TryParse(configuration["LocalizedFeeds:Ndw:Enabled"], out var ndwEnabled) && ndwEnabled)
-            ndwTraffic = new NdwTrafficFeed(trafficHttp, vild: new NdwVildLookup(Path.Combine(dataDirectory, "Vild")), dutch: true);
+            ndwTraffic = new NdwTrafficFeed(trafficHttp, vild: new NdwVildLookup(Path.Combine(dataDirectory, "Vild")),
+                dutch: true, nwb: new NwbRoadLookup(trafficHttp));
     }
 
     public async Task<LocalizedFeedSnapshot> GetAsync(string? country, string? postalCode,

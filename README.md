@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.9.1. **Downloads** offers Player Agent 1.3.7 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
+The controller source is version 1.9.2. **Downloads** offers Player Agent 1.3.7 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
 
 ## Run on Windows
 
@@ -99,6 +99,8 @@ The weather slide shows the current temperature and a large condition icon, foll
 An amber warning triangle marks each reported traffic incident. The player measures feed freshness from the controller’s time and the elapsed time since its request. Both slides show the resolved location and indicate when data is unavailable. Traffic results are fetched for display separately from downloaded playlists.
 
 For Dutch road numbers, named exits or junctions, and approximate kilometer markers, place the DBF tables from the [NDW VILD downloads](https://opendata.ndw.nu/) in the data directory under `Vild`. Keep the table version in each filename, such as `VILD6.14.A.dbf`. The controller shows details when they can be resolved from a table that matches the incident reference.
+
+For an NDW incident supplied only as a line of coordinates, the controller can match the line to a road section in the free [PDOK National Roads Database](https://api.pdok.nl/rws/nationaal-wegenbestand-wegen/ogc/v1). Matched road labels say **geschat** (estimated). A kilometer range requires hectometer points that bracket the incident on the matched carriageway. When the road match is ambiguous or PDOK is unavailable, the slide shows the distance from the player's configured location.
 
 ## Pilot setup guides
 
