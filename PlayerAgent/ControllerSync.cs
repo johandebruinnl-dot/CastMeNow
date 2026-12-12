@@ -89,7 +89,7 @@ internal sealed class ControllerSync(PlaybackCache cache, ILogger<ControllerSync
         registrationResult.EnsureSuccessStatusCode();
 
         var playlist = await client.GetFromJsonAsync<Playlist>(
-            $"/api/player/loop?deviceId={cache.DeviceId:D}&localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true", cancellationToken)
+            $"/api/player/loop?deviceId={cache.DeviceId:D}&localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true", cancellationToken)
             ?? throw new InvalidDataException("The controller returned an empty playlist.");
         if (await cache.Update(client, playlist, cancellationToken))
         {

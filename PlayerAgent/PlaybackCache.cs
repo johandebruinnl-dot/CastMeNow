@@ -191,6 +191,7 @@ internal sealed class PlaybackCache
                     break;
                 case "traffic":
                 case "weather":
+                case "weather-traffic":
                     break;
                 default:
                     throw new InvalidDataException("The playlist contains an unsupported item.");

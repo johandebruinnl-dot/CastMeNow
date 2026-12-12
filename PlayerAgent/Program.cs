@@ -124,6 +124,15 @@ app.MapGet("/player/birthday-slide.css", () => PlayerResource("birthday-slide.cs
 app.MapGet("/player/birthday-slide.js", () => PlayerResource("birthday-slide.js", "text/javascript; charset=utf-8"));
 app.MapGet("/player/extra-slides.css", () => PlayerResource("extra-slides.css", "text/css; charset=utf-8"));
 app.MapGet("/player/extra-slides.js", () => PlayerResource("extra-slides.js", "text/javascript; charset=utf-8"));
+app.MapGet("/player/weather-traffic-slide.css", () => PlayerResource("weather-traffic-slide.css", "text/css; charset=utf-8"));
+app.MapGet("/player/weather-traffic-slide.js", () => PlayerResource("weather-traffic-slide.js", "text/javascript; charset=utf-8"));
+app.MapGet("/assets/brand/{name}", (string name) => name switch
+{
+    "cast-dark.png" => PlayerResource($"assets/brand/{name}", "image/png"),
+    "dm-sans-variable.ttf" or "instrument-sans-variable.ttf" => PlayerResource($"assets/brand/{name}", "font/ttf"),
+    "OFL-DM-Sans.txt" or "OFL-Instrument-Sans.txt" => PlayerResource($"assets/brand/{name}", "text/plain; charset=utf-8"),
+    _ => Results.NotFound()
+});
 app.MapGet("/player/backgrounds/{name}", (string name) => name is "erasmus-traffic.jpg" or "dutch-polders.jpg"
     ? PlayerResource($"backgrounds/{name}", "image/jpeg") : Results.NotFound());
 app.MapGet("/player/brands/{name}", (string name) => name switch

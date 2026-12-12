@@ -8,13 +8,14 @@
     <ApplicationManifest>../app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <DebugType>embedded</DebugType>
-    <Product>Cast Me Now</Product>
-    <Description>Install and start Cast Me Now</Description>
+    <Product>Cast.meNOW!</Product>
+    <Description>Install and start Cast.meNOW!</Description>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../WindowsApp.cs" Link="WindowsApp.cs" />
     <Compile Include="../WindowsControllerService.cs" Link="WindowsControllerService.cs" />
     <Compile Include="../../ControllerAddress.cs" Link="ControllerAddress.cs" />
+    <EmbeddedResource Include="../../wwwroot/assets/brand/cast-dark.png" LogicalName="CastMeNow.SetupLogo.png" />
     <EmbeddedResource Include="$(ControllerPackage)" LogicalName="CastMeNow.ControllerPackage.zip" Condition="'$(ControllerPackage)' != ''" />
   </ItemGroup>
 </Project>

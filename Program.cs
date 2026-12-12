@@ -10,7 +10,7 @@ const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows
 const string windowsAgentExePath = "/api/controller/agent-downloads/windows-exe";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
-const string manualAgentVersion = "1.3.9";
+const string manualAgentVersion = "1.3.10";
 const string linuxScheduledAgentVersion = "1.3.6";
 const string manualWindowsAgent = "CastMeNow.PlayerAgent-win-x64-" + manualAgentVersion;
 
@@ -198,6 +198,10 @@ app.MapPost("/api/controller/draft", (HttpRequest request) => Save(request, publ
 app.MapPost("/api/controller/publish", (HttpRequest request) => Save(request, publish: true));
 app.MapGet("/api/controller/image/{id}", (string id) => Image(store.GetDraftImage(id)));
 app.MapMethods("/api/controller/video/{id}", ["GET", "HEAD"], (string id) => VideoFile(store.GetVideoPath(id, published: false)));
+app.MapGet("/api/controller/devices/{id}/local-info", async (string id, CancellationToken cancellationToken) =>
+    (devices.Find(id) ?? devices.Find(id, isTv: true)) is { } device
+        ? Results.Ok(await GetPlayerLocalInfo(device, cancellationToken, preview: true))
+        : Results.NotFound(new { error = "Player not registered." }));
 app.MapPut("/api/controller/devices/{id}", (string id, DeviceEdit edit) => Handle(() => devices.Update(id, edit) is { } device
     ? Results.Ok(device)
     : Results.NotFound(new { error = "Player not registered." })));
@@ -302,12 +306,14 @@ projects.MapPost("/{id}/export/screensaver", async (string id, HttpContext conte
 
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
-app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides) =>
+app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides,
+    bool? webpageSlides, bool? weatherTrafficSlides) =>
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
         device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true,
-        deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage, webpageSlides: webpageSlides == true);
+        deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage,
+        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -345,10 +351,12 @@ app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval appr
 
 var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
-tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides) => tvPairing.FindDevice(context.Request) is { } tv
+tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides,
+    bool? weatherTrafficSlides) => tvPairing.FindDevice(context.Request) is { } tv
     ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
         birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId,
-        defaultLanguage: controllerSettings.Read().DefaultLanguage, webpageSlides: webpageSlides == true))
+        defaultLanguage: controllerSettings.Read().DefaultLanguage,
+        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv
@@ -366,9 +374,9 @@ tvPlayer.MapPost("/check-in", (HttpContext context, PlayerCheckIn checkIn) => Ha
 
 await app.RunAsync();
 
-async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, CancellationToken cancellationToken)
+async Task<LocalizedFeedSnapshot> GetPlayerLocalInfo(RegisteredDevice? device, CancellationToken cancellationToken, bool preview = false)
 {
-    var (weather, traffic) = store.GetPublishedLocalSlides(device?.DeviceId);
+    var (weather, traffic) = preview ? (true, true) : store.GetPublishedLocalSlides(device?.DeviceId);
     if (string.IsNullOrEmpty(device?.Country) || string.IsNullOrEmpty(device.PostalCode) || (!weather && !traffic))
     {
         return new LocalizedFeedSnapshot(null, null, null);

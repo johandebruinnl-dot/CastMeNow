@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.9.3. **Downloads** offers Player Agent 1.3.9 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
+The controller source is version 1.9.4. **Downloads** offers Player Agent 1.3.10 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
 
 ## Run on Windows
 
@@ -16,7 +16,7 @@ dotnet run --no-launch-profile
 
 1. Open [the controller](http://127.0.0.1:5080/). Select an existing project or choose **New** under **Projects**.
 2. Use **Add media** to preview a file and choose where it goes in the loop. Photos can be PNG, JPEG, GIF, or WebP up to 5 MiB. MP4 clips up to 100 MiB play to the end.
-3. Use **Add announcement** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
+3. Use **Add template** and choose a layout. The branded layouts include the company logos and homepage imagery. In **Slide settings**, edit the copy, timing, image, and text placement and size. Use **Move up** and **Move down** to adjust the order.
 4. Choose **Save project** to keep your edits or **Publish to all devices** to make the project the active loop. **Open TV player** shows the published loop. Players check for a new version about every five seconds.
 
 Choose a group or a single player in the publish destination menu to send the project to those displays. Create groups and assign each player to a group under **Registered Players**. If a player has both a group and an individual publication, it shows the most recent one. Publishing to **All devices** resets the individual and group publications.
@@ -82,6 +82,8 @@ Publishing a project updates the loop on the running player automatically. To up
 ## Local traffic and weather
 
 Choose **Add Traffic & Weather** in a project to put the two slides at the end. Set the country and postal code for each player under **Registered players**. Supported agents pick up player setting changes without republishing the loop.
+
+Choose **Add template → Weather & traffic** for the combined dashboard. It shows live weather, nearby traffic incidents, and three selectable forecast days using each player's location. **Preview player** selects the live location shown in the editor. Rain is shown in millimeters, and traffic delay minutes appear when supplied by the feed. Native playback requires agent 1.3.10. Exports show a connection notice for the live dashboard.
 
 Players with **Country** set to **Netherlands (NL)** show Dutch player text, weather labels and formats, and NDW traffic descriptions. Other country settings use English. The optional TomTom feed requests Dutch for Netherlands players and may fall back to English for a report without a translation. Authored announcements and uploaded media display as supplied.
 

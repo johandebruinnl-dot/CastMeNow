@@ -32,7 +32,7 @@ const publishTarget = $('publish-target');
 const groupsPath = '/api/controller/groups';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather', webpage: 'Webpage' };
+const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather', webpage: 'Webpage', 'weather-traffic': 'Weather & traffic' };
 const announcementTemplates = new Map([
     ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
     ['eltra', { name: 'Eltra', description: 'White masthead, blue machinery hero, and orange circuit artwork.', previewTitle: 'Engineering update' }],
@@ -90,6 +90,10 @@ let savedMediaStoragePath = '';
 let savingMediaStorage = false;
 let shuttingDown = false;
 let deliveryTimer;
+let weatherTrafficPreviewRequest;
+let weatherTrafficPreviewTimer;
+let weatherTrafficPreviewExpiryTimer;
+let weatherTrafficPreviewPlayersKey = '';
 
 const deviceDetails = $('device-details');
 const deviceEmpty = $('device-empty');
@@ -205,6 +209,7 @@ function isLocalSlide(kind) {
 }
 
 function slideDuration(item) {
+    if (item?.kind === 'weather-traffic') return 30;
     if (item?.kind === 'webpage') return webpageDuration;
     if (item?.kind === 'birthday') return birthdaySlideDuration;
     return extraSlideDuration[item?.kind] ?? (isLocalSlide(item?.kind) ? localSlideDuration : defaultDuration);
@@ -342,7 +347,7 @@ function renderSequence() {
         icon.className = 'item-symbol';
         icon.dataset.kind = item.kind;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W', webpage: '↗' }[item.kind];
+        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W', webpage: '↗', 'weather-traffic': 'W/T' }[item.kind];
         const image = item.kind === 'image' ? assetFor(item.assetId) : null;
         if (image) {
             const thumb = document.createElement('img');
@@ -378,6 +383,14 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
         placeholder.className = 'screen-empty';
         placeholder.textContent = screen === mediaPreview ? 'Choose media to preview it.' : 'Select an item from the loop.';
         screen.append(placeholder);
+        return;
+    }
+    if (item.kind === 'weather-traffic') {
+        screen.append(weatherTrafficSlide.create({
+            language,
+            now: now instanceof Date ? now.getTime() : now,
+            offline: playback || screen !== previewScreen,
+        }));
         return;
     }
     if (item.kind === 'webpage') {
@@ -535,9 +548,94 @@ function renderPreview(redraw = true) {
         ? 'Item ' + (project.items.indexOf(item) + 1) + ' of ' + project.items.length + ' · ' + itemDetails(item)
         : 'Select an item to see how it will look on the TV.';
     if (redraw) {
+        stopWeatherTrafficPreview();
         drawScreen(previewScreen, item, assetFor(item?.assetId), assetFor(item?.backgroundAssetId));
         updateTextColorControls(item);
+        if (item?.kind === 'weather-traffic') startWeatherTrafficPreview();
     }
+}
+
+function stopWeatherTrafficPreview() {
+    clearTimeout(weatherTrafficPreviewTimer);
+    clearTimeout(weatherTrafficPreviewExpiryTimer);
+    weatherTrafficPreviewRequest?.abort();
+    weatherTrafficPreviewRequest = null;
+}
+
+function updateWeatherTrafficPreviewPlayers() {
+    const candidates = devices.filter(device => device.country && device.postalCode);
+    const choices = candidates.map(device => [device.deviceId, deviceName(device), device.country, device.postalCode]);
+    const key = JSON.stringify(choices);
+    if (key === weatherTrafficPreviewPlayersKey) return false;
+    weatherTrafficPreviewPlayersKey = key;
+    const input = $('weather-traffic-preview-player');
+    const previous = input.value;
+    const target = selectedPublishTarget()?.body;
+    const preferred = target?.targetType === 'device' ? target.targetId : previous;
+    input.replaceChildren(...choices.map(([id, name, country, postalCode]) => new Option(`${name} · ${country} ${postalCode}`, id)));
+    if (!choices.length) input.append(new Option('Set a player country and postal code first', ''));
+    input.disabled = !choices.length;
+    if (choices.some(([id]) => id === previous)) input.value = previous;
+    else if (choices.some(([id]) => id === preferred)) input.value = preferred;
+    return true;
+}
+
+function startWeatherTrafficPreview() {
+    const device = devices.find(entry => entry.deviceId === $('weather-traffic-preview-player').value);
+    const surface = previewScreen.firstElementChild;
+    const status = $('weather-traffic-preview-status');
+    if (!device || !surface) {
+        status.textContent = 'Set the country and postal code for a player under Registered Players to preview live feeds.';
+        return;
+    }
+    const language = device.country.toUpperCase() === 'NL' ? 'nl' : 'en';
+    let snapshot = null;
+    let clockOffset = Date.now() - performance.now();
+    status.textContent = 'Loading live feeds…';
+    const stillSelected = () => surface.isConnected && selectedItem()?.kind === 'weather-traffic'
+        && $('weather-traffic-preview-player').value === device.deviceId;
+    function repaint() {
+        clearTimeout(weatherTrafficPreviewExpiryTimer);
+        if (!stillSelected()) return;
+        const now = clockOffset + performance.now();
+        weatherTrafficSlide.update(surface, snapshot, { language, now });
+        const expiries = [snapshot?.weather, snapshot?.traffic]
+            .map(feed => Date.parse(feed?.expiresAt)).filter(expiry => expiry > now);
+        if (expiries.length) {
+            const delay = Math.min(2147483647, Math.max(1, Math.min(...expiries) - now + 10));
+            weatherTrafficPreviewExpiryTimer = setTimeout(repaint, delay);
+        }
+    }
+    async function refresh() {
+        if (!stillSelected()) return;
+        const controller = new AbortController();
+        weatherTrafficPreviewRequest = controller;
+        const deadline = setTimeout(() => controller.abort(), 10000);
+        const startedAt = performance.now();
+        try {
+            const response = await fetch(devicePath(device.deviceId) + '/local-info', {
+                cache: 'no-store', signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('The live preview could not be loaded.');
+            const data = await response.json();
+            if (!stillSelected()) return;
+            snapshot = data;
+            const serverDate = Date.parse(response.headers.get('Date'));
+            clockOffset = Number.isFinite(serverDate) ? serverDate - startedAt : Date.now() - performance.now();
+            status.textContent = 'Live preview for ' + deviceName(device) + '.';
+        } catch {
+            if (!stillSelected()) return;
+            status.textContent = 'Could not refresh the live preview. Retrying shortly.';
+        } finally {
+            clearTimeout(deadline);
+            if (weatherTrafficPreviewRequest === controller) weatherTrafficPreviewRequest = null;
+            if (stillSelected()) {
+                repaint();
+                weatherTrafficPreviewTimer = setTimeout(refresh, 30000);
+            }
+        }
+    }
+    refresh();
 }
 
 function updateTextColorControls(item) {
@@ -567,6 +665,8 @@ function renderInspector() {
     $('event-fields').hidden = !isEvent;
     $('employee-fields').hidden = !isEmployee;
     $('background-fields').hidden = !isTextSlide;
+    $('weather-traffic-fields').hidden = item?.kind !== 'weather-traffic';
+    if (item?.kind === 'weather-traffic') updateWeatherTrafficPreviewPlayers();
     $('webpage-fields').hidden = item?.kind !== 'webpage';
     $('webpage-url-field').hidden = item?.kind !== 'webpage' || !!item.assetId;
     $('item-webpage-title').value = item?.kind === 'webpage' ? item.title ?? '' : '';
@@ -984,6 +1084,8 @@ $('shutdown-form').addEventListener('submit', async event => {
 });
 
 function showDelivery({ published, player, devices: registered = [], controllerAddress }) {
+    devices = registered;
+    if (selectedItem()?.kind === 'weather-traffic' && updateWeatherTrafficPreviewPlayers()) renderPreview();
     showControllerAddress(controllerAddress);
     showPublished(published);
     renderPublishTargets(registered);
@@ -1303,6 +1405,10 @@ function renderAnnouncementTemplates() {
         title: 'Welcome, Alex!',
         message: 'Alex is joining the engineering team. Say hello when you see Alex in the workshop.',
     }, () => $('item-title'));
+
+    const dashboardDraft = { kind: 'weather-traffic', seconds: 30 };
+    addAnnouncementChoice('Weather & traffic', 'Live forecasts and traffic incidents for each player’s location.',
+        dashboardDraft, dashboardDraft, () => $('weather-traffic-preview-player'));
 }
 
 function addAnnouncementChoice(label, detail, draft, sample, focusTarget) {
@@ -1663,6 +1769,8 @@ for (const { field, picker, reset } of textColorControls) {
     });
 }
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
+$('weather-traffic-preview-player').addEventListener('change', () => renderPreview());
+window.addEventListener('pagehide', stopWeatherTrafficPreview);
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 const projectExportDialog = $('project-export-dialog');
 $('export-project').addEventListener('click', () => projectExportDialog.showModal());
@@ -1777,6 +1885,7 @@ function showSelectedDevice() {
 
 function showDevices(values = []) {
     devices = values;
+    if (selectedItem()?.kind === 'weather-traffic' && updateWeatherTrafficPreviewPlayers()) renderPreview();
     deviceDetails.hidden = devices.length === 0;
     deviceEmpty.hidden = !deviceDetails.hidden;
     const options = devices.map(device => [

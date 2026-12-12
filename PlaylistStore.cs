@@ -86,7 +86,7 @@ internal sealed partial class PlaylistStore
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
         bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null, string defaultLanguage = "en",
-        bool webpageSlides = false)
+        bool webpageSlides = false, bool weatherTrafficSlides = false)
     {
         lock (gate)
         {
@@ -96,7 +96,8 @@ internal sealed partial class PlaylistStore
             var dutch = string.IsNullOrEmpty(country) ? defaultLanguage == "nl"
                 : string.Equals(country, "NL", StringComparison.OrdinalIgnoreCase);
             if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
-                || (!eventEmployeeSlides && item.Kind is ("event" or "employee")) || (!webpageSlides && item.Kind == "webpage")))
+                || (!eventEmployeeSlides && item.Kind is ("event" or "employee")) || (!webpageSlides && item.Kind == "webpage")
+                || (!weatherTrafficSlides && item.Kind == "weather-traffic")))
             {
                 active = active with
                 {
@@ -105,6 +106,10 @@ internal sealed partial class PlaylistStore
                         "birthday" when !birthdaySlides => BirthdayFallback(item, dutch),
                         "event" or "employee" when !eventEmployeeSlides => AnnouncementFallback(item),
                         "webpage" when !webpageSlides => WebpagePlaceholder(item, dutch, offline: false),
+                        "weather-traffic" when !weatherTrafficSlides => new PlaybackItem("announcement",
+                            dutch ? "Weer en verkeer" : "Weather and traffic",
+                            dutch ? "Werk deze speler bij om de dia met weer en verkeer te tonen."
+                                : "Update this player to show the weather and traffic slide.", item.Seconds),
                         _ => item
                     }).ToArray()
                 };
@@ -169,8 +174,8 @@ internal sealed partial class PlaylistStore
         lock (gate)
         {
             var items = (PublicationForDevice(deviceId)?.Publication ?? Projects.Active)?.Items;
-            return (items?.Any(item => item.Kind == "weather") == true,
-                items?.Any(item => item.Kind == "traffic") == true);
+            return (items?.Any(item => item.Kind is "weather" or "weather-traffic") == true,
+                items?.Any(item => item.Kind is "traffic" or "weather-traffic") == true);
         }
     }
 

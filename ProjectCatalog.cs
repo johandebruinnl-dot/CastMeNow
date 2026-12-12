@@ -263,7 +263,7 @@ internal sealed partial class PlaylistStore
 
         var seconds = item.Seconds ?? item.Kind switch
         {
-            "webpage" => 30,
+            "webpage" or "weather-traffic" => 30,
             "traffic" or "weather" => LocalSlideSeconds,
             _ => DefaultSeconds
         };
@@ -298,7 +298,7 @@ internal sealed partial class PlaylistStore
 
         if (item.Kind is not ("announcement" or "birthday" or "event" or "employee"))
         {
-            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, webpage, traffic, or weather for each loop item.");
+            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, webpage, traffic, weather, or weather-traffic for each loop item.");
         }
 
         var title = item.Title?.Trim() ?? "";
@@ -433,7 +433,7 @@ internal sealed partial class PlaylistStore
         return birthdays;
     }
 
-    private static bool IsLocalSlide(string kind) => kind is "traffic" or "weather";
+    private static bool IsLocalSlide(string kind) => kind is "traffic" or "weather" or "weather-traffic";
 
     private string ProjectName(string? value, string? excludeId = null)
     {

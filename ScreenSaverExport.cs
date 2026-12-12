@@ -57,6 +57,8 @@ internal sealed partial class PlaylistStore
     {
         var title = (item.Kind, dutch) switch
         {
+            ("weather-traffic", true) => "Weer en verkeer",
+            ("weather-traffic", false) => "Weather and traffic",
             ("traffic", true) => "Verkeer",
             ("traffic", false) => "Traffic",
             (_, true) => "Weer",
@@ -80,6 +82,9 @@ internal static class ScreenSaverExport
         "player/index.html", "player/player.js", "player/player.css",
         "player/announcement-templates.css", "player/birthday-slide.js", "player/birthday-slide.css",
         "player/extra-slides.js", "player/extra-slides.css",
+        "player/weather-traffic-slide.js", "player/weather-traffic-slide.css",
+        "assets/brand/cast-dark.png", "assets/brand/dm-sans-variable.ttf", "assets/brand/instrument-sans-variable.ttf",
+        "assets/brand/OFL-DM-Sans.txt", "assets/brand/OFL-Instrument-Sans.txt",
         "player/backgrounds/erasmus-traffic.jpg", "player/backgrounds/dutch-polders.jpg",
         "player/brands/eltra.svg", "player/brands/eltra-hero.jpg", "player/brands/eltra-circuits.svg",
         "player/brands/eltra-motion.mp4", "player/brands/vanwees.svg", "player/brands/vanwees-hero.jpg"

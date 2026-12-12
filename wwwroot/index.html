@@ -10,8 +10,10 @@
     <link rel="stylesheet" href="/player/announcement-templates.css">
     <link rel="stylesheet" href="/player/birthday-slide.css">
     <link rel="stylesheet" href="/player/extra-slides.css">
+    <link rel="stylesheet" href="/player/weather-traffic-slide.css">
     <script src="/player/birthday-slide.js" defer></script>
     <script src="/player/extra-slides.js" defer></script>
+    <script src="/player/weather-traffic-slide.js" defer></script>
     <script src="/project-export-files.js" defer></script>
     <script src="/project-export.js" defer></script>
     <script src="/project-video-slides.js" defer></script>
@@ -47,7 +49,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.9.3">v1.9.3</span>
+                    <span class="controller-version" aria-label="Controller version 1.9.4">v1.9.4</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
@@ -111,7 +113,7 @@
                         <div class="sequence-actions">
                             <button class="button tint compact" id="add-media" type="button">+ Add media</button>
                             <button class="button secondary compact" id="add-webpage" type="button" aria-haspopup="dialog">+ Add webpage</button>
-                            <button class="button secondary compact" id="add-announcement" type="button" aria-haspopup="dialog">+ Add announcement</button>
+                            <button class="button secondary compact" id="add-announcement" type="button" aria-haspopup="dialog">+ Add template</button>
                             <button class="button secondary compact" id="add-local-slides" type="button">+ Add Traffic &amp; Weather</button>
                         </div>
                         <ol class="sequence-list" id="sequence-list"></ol>
@@ -139,6 +141,12 @@
 
                         <div id="item-settings" hidden>
                             <h3>Slide settings</h3>
+                            <div id="weather-traffic-fields" hidden>
+                                <label for="weather-traffic-preview-player">Preview player</label>
+                                <select id="weather-traffic-preview-player" aria-describedby="weather-traffic-preview-hint"></select>
+                                <p id="weather-traffic-preview-hint" class="hint">The template uses each player's country and postal code. Choose a player here to preview its live feeds.</p>
+                                <p id="weather-traffic-preview-status" class="hint" role="status"></p>
+                            </div>
                             <div id="webpage-fields" hidden>
                                 <label for="item-webpage-title">Page name (optional)</label>
                                 <input id="item-webpage-title" type="text" maxlength="100">
@@ -639,8 +647,8 @@
 
     <dialog class="announcement-dialog" id="announcement-dialog" aria-labelledby="announcement-dialog-heading" aria-describedby="announcement-dialog-hint">
         <div class="dialog-body">
-            <h2 id="announcement-dialog-heading">Choose an announcement template</h2>
-            <p id="announcement-dialog-hint" class="hint">Choose a layout for your announcement, birthday, event, or new employee slide.</p>
+            <h2 id="announcement-dialog-heading">Choose a template</h2>
+            <p id="announcement-dialog-hint" class="hint">Choose an announcement, birthday, event, new employee, or live weather and traffic layout.</p>
             <ul class="announcement-choices" id="announcement-choices"></ul>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-announcement" type="button">Cancel</button>

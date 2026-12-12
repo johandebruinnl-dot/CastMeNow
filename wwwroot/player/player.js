@@ -12,6 +12,7 @@ const announcementLogo = document.querySelector('#announcement-logo');
 const announcementMotion = document.querySelector('#announcement-motion');
 const birthday = document.querySelector('#birthday');
 const extraSlide = document.querySelector('#extra-slide');
+const weatherTraffic = document.querySelector('#weather-traffic');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -150,6 +151,7 @@ let slideIndex = 0;
 let slideSequence = 0;
 let slideTimer;
 let controlsTimer;
+let weatherTrafficContent;
 
 announcementMotion.addEventListener('playing', () => {
   if (!announcementMotion.hidden) announcement.toggleAttribute('data-welcome-motion', true);
@@ -215,6 +217,9 @@ function showSlide(index) {
   birthday.hidden = slide.kind !== 'birthday';
   extraSlide.hidden = slide.kind !== 'event' && slide.kind !== 'employee';
   extraSlide.replaceChildren();
+  weatherTraffic.hidden = slide.kind !== 'weather-traffic';
+  weatherTraffic.replaceChildren();
+  weatherTrafficContent = undefined;
   let duration = slide.seconds || 6;
   photo.hidden = slide.kind !== 'image';
   localInfo.hidden = slide.kind !== 'weather' && slide.kind !== 'traffic';
@@ -230,7 +235,10 @@ function showSlide(index) {
     return;
   }
 
-  if (slide.kind === 'webpage') {
+  if (slide.kind === 'weather-traffic') {
+    duration = Math.min(60, Math.max(2, Number(slide.seconds) || 30));
+    updateLocalInfo(slide.kind);
+  } else if (slide.kind === 'webpage') {
     duration = Math.min(60, Math.max(2, Number(slide.seconds) || 6));
     showWebpage(slide, sequence);
   } else if (!localInfo.hidden) {
@@ -335,8 +343,10 @@ function currentFeed(kind) {
 }
 
 function updateLocalInfo(kind) {
-  renderLocalInfo(kind);
-  if (currentFeed(kind) || localInfoRequest
+  if (kind === 'weather-traffic') renderWeatherTraffic();
+  else renderLocalInfo(kind);
+  const fresh = kind === 'weather-traffic' ? currentFeed('weather') && currentFeed('traffic') : currentFeed(kind);
+  if (isOffline || fresh || localInfoRequest
     || (localInfoRequestedAt !== undefined && performance.now() - localInfoRequestedAt < 15_000)) return;
 
   const requestedAt = performance.now();
@@ -361,7 +371,19 @@ function updateLocalInfo(kind) {
     localInfoRequest = undefined;
     localSnapshot = snapshot ?? localSnapshot ?? null;
     if (!localInfo.hidden) renderLocalInfo(localInfo.dataset.kind);
+    if (!weatherTraffic.hidden) renderWeatherTraffic();
   });
+}
+
+function renderWeatherTraffic() {
+  const snapshot = localSnapshot === undefined ? undefined : localSnapshot?.data ?? null;
+  const options = { language, now: localInfoNow(), offline: isOffline };
+  if (!weatherTrafficContent) {
+    weatherTrafficContent = weatherTrafficSlide.create({ ...options, snapshot });
+    weatherTraffic.append(weatherTrafficContent);
+  } else {
+    weatherTrafficSlide.update(weatherTrafficContent, snapshot, options);
+  }
 }
 
 function renderLocalInfo(kind) {
@@ -638,7 +660,7 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true`;
+    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true`;
     const response = await fetch(loopPath, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {
@@ -677,6 +699,7 @@ async function checkForUpdate() {
   }
 
   if (!localInfo.hidden) updateLocalInfo(localInfo.dataset.kind);
+  if (!weatherTraffic.hidden) updateLocalInfo('weather-traffic');
 
   if (activeVersion !== undefined && !isOffline) {
     try {
