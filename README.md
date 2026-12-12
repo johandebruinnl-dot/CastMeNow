@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.9.2. **Downloads** offers Player Agent 1.3.8 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
+The controller source is version 1.9.3. **Downloads** offers Player Agent 1.3.9 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
 
 ## Run on Windows
 
@@ -41,7 +41,9 @@ In **Registered Players**, select a retired device and choose **Remove player**.
 
 Use **Export project** to save the current draft as a widescreen PDF, PowerPoint, MP4, or Windows screen saver. Edge and Chrome can open a Save As dialog when you use the local controller address. MP4 export requires a browser with H.264 encoding support. It plays one pass through the slides, including muted video and animations. PDF and PowerPoint use still frames. Traffic and weather show informational slides because their live data depends on the player’s location.
 
-Use the theme switch next to **Open TV player** to choose the controller’s daylight or dark appearance.
+Under **Settings → Controller appearance**, choose the default **MeNOW family** branding or the original **Eltra** controller appearance. The browser remembers the choice. Eltra also offers the daylight/dark switch next to **Open TV player**.
+
+Choose **Add webpage** to rotate an HTTP(S) website or intranet address in the loop. Each page fills the player stage for 2–60 seconds. The website must permit embedded display. **Choose local HTML** imports a self-contained UTF-8 `.html` or `.htm` file up to 5 MiB. Include images, styles, and scripts in the file for offline playback. Native webpage playback requires agent 1.3.9. PDF, PowerPoint, MP4, and screen saver exports show page references.
 
 Refresh a browser player after upgrading the controller to load the new layouts. Installed players need agent 1.3.0 for the Event and New Employee layouts, or 1.2.5 for animated birthdays and custom text placement. Earlier versions receive slides they don't support as text announcements.
 

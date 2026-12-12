@@ -10,7 +10,7 @@ const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows
 const string windowsAgentExePath = "/api/controller/agent-downloads/windows-exe";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
-const string manualAgentVersion = "1.3.8";
+const string manualAgentVersion = "1.3.9";
 const string linuxScheduledAgentVersion = "1.3.6";
 const string manualWindowsAgent = "CastMeNow.PlayerAgent-win-x64-" + manualAgentVersion;
 
@@ -75,12 +75,13 @@ app.Use(async (context, next) =>
     var isRead = HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
     var isAgentDownload = isRead && (path.Value is windowsAgentInstallerPath or windowsAgentDownloadPath or windowsAgentExePath
         or linuxAgentDownloadPath or linuxArmAgentDownloadPath);
+    var isBrandAsset = isRead && (path.Value == "/controller.css" || path.StartsWithSegments("/assets/brand"));
     var isPlayerPath = path.StartsWithSegments("/player")
         || path.StartsWithSegments("/api/player")
         || string.Equals(path.Value?.TrimEnd('/'), "/mytv", StringComparison.OrdinalIgnoreCase)
         || string.Equals(path.Value, "/sample.svg", StringComparison.OrdinalIgnoreCase);
 
-    if (!isPlayerPath && !isAgentDownload && !IsLocalOperator(context, controllerSettings.Read().Address))
+    if (!isPlayerPath && !isAgentDownload && !isBrandAsset && !IsLocalOperator(context, controllerSettings.Read().Address))
     {
         if (isRead && path.Value == "/")
         {
@@ -275,7 +276,7 @@ projects.MapPost("/{id}/publish", async (string id, HttpRequest request) =>
 });
 projects.MapPost("/{id}/media", (string id, HttpRequest request) => UploadProjectMedia(id, request));
 projects.MapMethods("/{id}/media/{assetId}", ["GET", "HEAD"],
-    (string id, string assetId) => ProjectMedia(store.GetProjectMedia(id, assetId)));
+    (string id, string assetId, HttpResponse response) => ProjectMedia(store.GetProjectMedia(id, assetId), response));
 
 projects.MapPost("/{id}/export/screensaver", async (string id, HttpContext context) =>
 {
@@ -301,18 +302,19 @@ projects.MapPost("/{id}/export/screensaver", async (string id, HttpContext conte
 
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
-app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides) =>
+app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides) =>
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
         device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true,
-        deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage);
+        deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage, webpageSlides: webpageSlides == true);
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
 app.MapGet("/api/player/image/{id}", (string id) => Image(store.GetPublishedImage(id)));
 app.MapMethods("/api/player/video/{id}", ["GET", "HEAD"], (string id) => VideoFile(store.GetVideoPath(id, published: true)));
-app.MapMethods("/api/player/media/{id}", ["GET", "HEAD"], (string id) => ProjectMedia(store.GetPublishedProjectMedia(id)));
+app.MapMethods("/api/player/media/{id}", ["GET", "HEAD"],
+    (string id, HttpResponse response) => ProjectMedia(store.GetPublishedProjectMedia(id), response));
 app.MapPost("/api/player/register", (HttpContext context, DeviceRegistration registration) => Handle(() =>
 {
     devices.Register(registration, PeerAddress(context)?.ToString());
@@ -343,10 +345,10 @@ app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval appr
 
 var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
-tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides) => tvPairing.FindDevice(context.Request) is { } tv
+tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides) => tvPairing.FindDevice(context.Request) is { } tv
     ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
         birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId,
-        defaultLanguage: controllerSettings.Read().DefaultLanguage))
+        defaultLanguage: controllerSettings.Read().DefaultLanguage, webpageSlides: webpageSlides == true))
     : Results.Unauthorized());
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv
@@ -438,7 +440,7 @@ async Task<IResult> UploadProjectMedia(string id, HttpRequest request)
         var file = form.Files.GetFile("file");
         if (form.Files.Count != 1 || file is null)
         {
-            return Results.BadRequest(new { error = "Choose one image or MP4 file to upload." });
+            return Results.BadRequest(new { error = "Choose one image, MP4, or self-contained HTML file to upload." });
         }
 
         return ProjectResult(await store.UploadProjectAsset(id, file, request.HttpContext.RequestAborted));
@@ -476,9 +478,16 @@ static IResult ProjectResult(object? result) => result is null
     ? Results.NotFound(new { error = "Project not found." })
     : Results.Ok(result);
 
-static IResult ProjectMedia(ProjectMediaFile? media) => media is null
-    ? Results.NotFound()
-    : Results.File(media.Path, media.ContentType, enableRangeProcessing: media.ContentType == "video/mp4");
+static IResult ProjectMedia(ProjectMediaFile? media, HttpResponse response)
+{
+    if (media is null) return Results.NotFound();
+    if (media.ContentType == "text/html")
+    {
+        response.Headers.ContentSecurityPolicy = "sandbox allow-scripts allow-forms";
+        return Results.File(media.Path, "text/html; charset=utf-8");
+    }
+    return Results.File(media.Path, media.ContentType, enableRangeProcessing: media.ContentType == "video/mp4");
+}
 
 object GetControllerView(ControllerState state)
 {

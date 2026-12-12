@@ -4,6 +4,7 @@ const editorFeedback = $('project-feedback');
 const projectName = $('project-name');
 const newProjectDialog = $('project-dialog');
 const mediaDialog = $('media-dialog');
+const webpageDialog = $('webpage-dialog');
 const announcementDialog = $('announcement-dialog');
 const announcementTemplateInput = $('item-announcement-template');
 const birthdayRows = $('birthday-rows');
@@ -31,7 +32,7 @@ const publishTarget = $('publish-target');
 const groupsPath = '/api/controller/groups';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather' };
+const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather', webpage: 'Webpage' };
 const announcementTemplates = new Map([
     ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
     ['eltra', { name: 'Eltra', description: 'White masthead, blue machinery hero, and orange circuit artwork.', previewTitle: 'Engineering update' }],
@@ -41,6 +42,8 @@ const announcementTemplates = new Map([
 const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const imageAccept = 'image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp';
 const videoAccept = 'video/mp4,.mp4';
+const webpageAccept = 'text/html,.html,.htm';
+const webpageDuration = 30;
 const defaultDuration = 6;
 const localSlideDuration = 10;
 const birthdaySlideDuration = 12;
@@ -159,6 +162,9 @@ function assetFor(id) {
 }
 
 function itemName(item) {
+    if (item.kind === 'webpage') {
+        return item.title?.trim() || assetFor(item.assetId)?.name || item.websiteUrl || 'Webpage';
+    }
     if (item.kind === 'announcement') {
         return item.title?.trim() || 'Untitled announcement';
     }
@@ -199,6 +205,7 @@ function isLocalSlide(kind) {
 }
 
 function slideDuration(item) {
+    if (item?.kind === 'webpage') return webpageDuration;
     if (item?.kind === 'birthday') return birthdaySlideDuration;
     return extraSlideDuration[item?.kind] ?? (isLocalSlide(item?.kind) ? localSlideDuration : defaultDuration);
 }
@@ -335,7 +342,7 @@ function renderSequence() {
         icon.className = 'item-symbol';
         icon.dataset.kind = item.kind;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W' }[item.kind];
+        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W', webpage: '↗' }[item.kind];
         const image = item.kind === 'image' ? assetFor(item.assetId) : null;
         if (image) {
             const thumb = document.createElement('img');
@@ -371,6 +378,30 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
         placeholder.className = 'screen-empty';
         placeholder.textContent = screen === mediaPreview ? 'Choose media to preview it.' : 'Select an item from the loop.';
         screen.append(placeholder);
+        return;
+    }
+    if (item.kind === 'webpage') {
+        const source = asset?.url || item.websiteUrl;
+        let url;
+        try {
+            url = new URL(source, window.location.href);
+            const supported = ['http:', 'https:'].includes(url.protocol) || (asset?.file && url.protocol === 'blob:');
+            if (!source || !supported || url.username || url.password) throw new Error('Unsupported address.');
+        } catch {
+            const placeholder = document.createElement('p');
+            placeholder.className = 'screen-empty';
+            placeholder.textContent = 'Enter a complete HTTP or HTTPS address to preview the page.';
+            screen.append(placeholder);
+            return;
+        }
+        const frame = document.createElement('iframe');
+        frame.className = 'webpage-frame';
+        frame.title = item.title || asset?.name || 'Webpage preview';
+        const remote = ['http:', 'https:'].includes(url.protocol) && url.origin !== window.location.origin;
+        frame.setAttribute('sandbox', 'allow-scripts allow-forms' + (remote ? ' allow-same-origin' : ''));
+        frame.referrerPolicy = 'no-referrer';
+        frame.src = url.href;
+        screen.append(frame);
         return;
     }
     if (item.kind === 'birthday') {
@@ -536,7 +567,11 @@ function renderInspector() {
     $('event-fields').hidden = !isEvent;
     $('employee-fields').hidden = !isEmployee;
     $('background-fields').hidden = !isTextSlide;
-    $('replace-fields').hidden = item?.kind !== 'image' && item?.kind !== 'video';
+    $('webpage-fields').hidden = item?.kind !== 'webpage';
+    $('webpage-url-field').hidden = item?.kind !== 'webpage' || !!item.assetId;
+    $('item-webpage-title').value = item?.kind === 'webpage' ? item.title ?? '' : '';
+    $('item-website-url').value = item?.websiteUrl ?? '';
+    $('replace-fields').hidden = item?.kind !== 'image' && item?.kind !== 'video' && !(item?.kind === 'webpage' && item.assetId);
     $('duration-field').hidden = !item || item.kind === 'video';
     announcementTemplateInput.querySelector('option[value="eltra-welcome"]').disabled = item?.kind !== 'announcement';
     announcementTemplateInput.value = announcementTemplateId(item);
@@ -1033,6 +1068,14 @@ function validateProject() {
         throw new Error('Give the project a name before saving.');
     }
     for (const item of project.items) {
+        if (item.kind === 'webpage' && !item.assetId) {
+            try {
+                validateWebsiteUrl(item.websiteUrl);
+            } catch (error) {
+                selectItem(item.id);
+                throw error;
+            }
+        }
         if (item.kind === 'announcement' && !item.title?.trim() && !item.message?.trim()) {
             selectItem(item.id);
             throw new Error('Enter an announcement title or message.');
@@ -1145,7 +1188,11 @@ async function exportProject(format) {
             }
             const render = (surface, item) => {
                 const asset = assetFor(item.assetId);
-                drawScreen(surface, item, asset, assetFor(item.backgroundAssetId), playbackOptions);
+                if (item.kind === 'webpage') {
+                    projectExport.renderWebpage(surface, item, asset?.name || item.websiteUrl);
+                } else {
+                    drawScreen(surface, item, asset, assetFor(item.backgroundAssetId), playbackOptions);
+                }
                 const title = item.title || asset?.name || kindLabel[item.kind];
                 return playback ? { title, duration: item.seconds ?? slideDuration(item) } : title;
             };
@@ -1185,6 +1232,19 @@ function insertItem(item, index) {
     project.items.splice(index, 0, { id: crypto.randomUUID(), ...item });
     markDirty();
     selectItem(project.items[index].id);
+}
+
+function validateWebsiteUrl(value) {
+    let url;
+    try {
+        url = new URL(value?.trim());
+    } catch {
+        throw new Error('Enter a complete HTTP or HTTPS web address.');
+    }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+        throw new Error('Use an HTTP or HTTPS address without a username or password.');
+    }
+    return url.href;
 }
 
 function renderAnnouncementTemplates() {
@@ -1318,29 +1378,31 @@ function showMediaDialog(mode) {
     releaseMediaPreview();
     mediaForm.reset();
     $('media-error').textContent = '';
-    const allowKind = mode === 'background' ? 'image' : mode === 'replace' ? selectedItem().kind : null;
-    const library = project.media.filter(asset => !allowKind || asset.kind === allowKind);
+    const allowKind = mode === 'webpage' ? 'webpage' : mode === 'background' ? 'image' : mode === 'replace' ? selectedItem().kind : null;
+    const library = project.media.filter(asset => allowKind ? asset.kind === allowKind : asset.kind !== 'webpage');
     $('media-dialog-heading').textContent = {
         insert: 'Add media',
         background: selectedItem()?.kind === 'employee' ? 'Choose employee portrait' : 'Choose background image',
         replace: 'Replace media',
+        webpage: 'Import HTML page',
     }[mode];
     $('media-dialog-hint').textContent = mode === 'insert'
         ? 'Choose a file, check the preview, then select where it goes in the loop.'
         : 'Choose a file and check it in the preview.';
     $('media-file').accept = allowKind === 'image'
         ? imageAccept
-        : allowKind === 'video' ? videoAccept : imageAccept + ',' + videoAccept;
+        : allowKind === 'webpage' ? webpageAccept : allowKind === 'video' ? videoAccept : imageAccept + ',' + videoAccept;
     $('media-file-hint').textContent = allowKind === 'image'
         ? 'PNG, JPEG, GIF or WebP up to 5 MiB.'
-        : allowKind === 'video' ? 'MP4 up to 100 MiB.' : 'Images up to 5 MiB or MP4 up to 100 MiB.';
+        : allowKind === 'webpage' ? 'A UTF-8 HTML file up to 5 MiB. Include its images, CSS, and scripts in the file to play offline.'
+            : allowKind === 'video' ? 'MP4 up to 100 MiB.' : 'Images up to 5 MiB or MP4 up to 100 MiB.';
     $('media-library-field').hidden = library.length === 0;
     $('media-library').replaceChildren(
         new Option('Select uploaded media', ''),
         ...library.map(asset => new Option(asset.name, asset.id))
     );
 
-    $('media-position-field').hidden = mode !== 'insert';
+    $('media-position-field').hidden = mode !== 'insert' && mode !== 'webpage';
     $('media-position').replaceChildren(
         new Option('At the beginning', '0'),
         ...project.items.map((item, index) => new Option('After ' + (index + 1) + ' · ' + itemName(item), String(index + 1)))
@@ -1351,12 +1413,14 @@ function showMediaDialog(mode) {
         insert: 'Insert in loop',
         background: selectedItem()?.kind === 'employee' ? 'Use as portrait' : 'Use as background',
         replace: 'Replace media',
+        webpage: 'Insert HTML page',
     }[mode];
     showMediaPreview();
     mediaDialog.showModal();
 }
 
 function getFileKind(file) {
+    if (/\.html?$/i.test(file.name)) return 'webpage';
     if (imageTypes.includes(file.type) || (!file.type && /\.(png|jpe?g|gif|webp)$/i.test(file.name))) {
         return 'image';
     }
@@ -1373,7 +1437,7 @@ $('media-file').addEventListener('change', () => {
     const file = $('media-file').files[0];
     if (file) {
         const kind = getFileKind(file);
-        const allowedKind = mediaMode === 'background' ? 'image' : mediaMode === 'replace' ? selectedItem().kind : kind;
+        const allowedKind = mediaMode === 'webpage' ? 'webpage' : mediaMode === 'background' ? 'image' : mediaMode === 'replace' ? selectedItem().kind : kind === 'webpage' ? null : kind;
         const maximum = (kind === 'video' ? 100 : 5) * 1024 * 1024;
         if (kind && kind === allowedKind && file.size > 0 && file.size <= maximum) {
             pendingObjectUrl = URL.createObjectURL(file);
@@ -1411,8 +1475,8 @@ mediaForm.addEventListener('submit', async event => {
                 project.media.push(asset);
             }
         }
-        if (mediaMode === 'insert') {
-            const timing = asset.kind === 'image' ? { seconds: defaultDuration } : {};
+        if (mediaMode === 'insert' || mediaMode === 'webpage') {
+            const timing = asset.kind === 'webpage' ? { seconds: webpageDuration } : asset.kind === 'image' ? { seconds: defaultDuration } : {};
             insertItem({ kind: asset.kind, assetId: asset.id, ...timing }, Number($('media-position').value));
         } else {
             const field = mediaMode === 'background' ? 'backgroundAssetId' : 'assetId';
@@ -1499,6 +1563,34 @@ mediaDialog.addEventListener('cancel', event => {
 mediaDialog.addEventListener('close', releaseMediaPreview);
 $('cancel-media').addEventListener('click', () => mediaDialog.close());
 $('add-media').addEventListener('click', () => showMediaDialog('insert'));
+$('add-webpage').addEventListener('click', () => {
+    $('webpage-form').reset();
+    $('webpage-error').textContent = '';
+    webpageDialog.showModal();
+});
+$('cancel-webpage').addEventListener('click', () => webpageDialog.close());
+$('import-webpage').addEventListener('click', () => {
+    webpageDialog.close();
+    showMediaDialog('webpage');
+});
+$('webpage-form').addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+        const websiteUrl = validateWebsiteUrl($('webpage-url').value);
+        const seconds = $('webpage-duration').valueAsNumber;
+        if (!Number.isInteger(seconds) || seconds < 2 || seconds > 60) {
+            throw new Error('Choose a duration between 2 and 60 seconds.');
+        }
+        const index = project.items.indexOf(selectedItem());
+        insertItem({ kind: 'webpage', websiteUrl, title: $('webpage-title').value.trim() || null, seconds },
+            index < 0 ? project.items.length : index + 1);
+        webpageDialog.close();
+    } catch (error) {
+        $('webpage-error').textContent = error.message;
+    }
+});
+$('item-webpage-title').addEventListener('input', event => editSelected('title', event.target.value));
+$('item-website-url').addEventListener('change', event => editSelected('websiteUrl', event.target.value.trim()));
 $('choose-background').addEventListener('click', () => showMediaDialog('background'));
 $('replace-media').addEventListener('click', () => showMediaDialog('replace'));
 $('clear-background').addEventListener('click', () => {
@@ -2007,7 +2099,7 @@ function initializePage() {
     $(pages.get(page)).hidden = false;
     const activeLink = document.querySelector('.top-nav a[href="' + page + '"]');
     activeLink.setAttribute('aria-current', 'page');
-    document.title = 'Cast Me Now · ' + activeLink.textContent;
+    document.title = 'Cast.meNOW! · ' + activeLink.textContent;
     if (page === '/players') {
         refreshRegisteredPlayers();
         deliveryTimer = setInterval(refreshRegisteredPlayers, 8000);

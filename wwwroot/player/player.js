@@ -16,6 +16,8 @@ const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
 const photo = document.querySelector('#photo');
+const webpage = document.querySelector('#webpage');
+const webpageStatus = document.querySelector('#webpage-status');
 const fullscreen = document.querySelector('#fullscreen');
 const localInfo = document.querySelector('#local-info');
 const localKicker = document.querySelector('#local-kicker');
@@ -34,11 +36,14 @@ let video = document.querySelector('#video');
 
 const playerCopy = {
   en: {
-    playlist: 'Cast Me Now playlist',
-    connecting: 'Connecting to Cast Me Now…',
+    playlist: 'Cast.meNOW! playlist',
+    connecting: 'Connecting to Cast.meNOW!…',
     waiting: 'Waiting for the controller or a playable loop. Retrying…',
     player: 'Player',
     announcement: 'Announcement',
+    webpage: 'Website / HTML page',
+    loadingWebpage: 'Loading page…',
+    webpageUnavailable: 'This page could not be loaded. The loop will continue.',
     enterFullscreen: 'Go full screen',
     exitFullscreen: 'Exit full screen',
     fullscreenHelp: 'Use your browser’s full-screen command',
@@ -67,11 +72,14 @@ const playerCopy = {
     delay: 'min delay',
   },
   nl: {
-    playlist: 'Cast Me Now-afspeellijst',
-    connecting: 'Verbinding maken met Cast Me Now…',
+    playlist: 'Cast.meNOW!-afspeellijst',
+    connecting: 'Verbinding maken met Cast.meNOW!…',
     waiting: 'Wachten op de controller of een afspeelbare afspeellijst. Opnieuw proberen…',
     player: 'Speler',
     announcement: 'Mededeling',
+    webpage: 'Website / HTML-pagina',
+    loadingWebpage: 'Pagina laden…',
+    webpageUnavailable: 'Deze pagina kon niet worden geladen. De afspeellijst gaat verder.',
     enterFullscreen: 'Volledig scherm',
     exitFullscreen: 'Volledig scherm verlaten',
     fullscreenHelp: 'Gebruik de functie voor volledig scherm in uw browser',
@@ -188,7 +196,7 @@ function conditionLabel(condition, fallback) {
 }
 
 function playerTitle(loop) {
-  return `${loop.content?.displayName || copy.player} · Cast Me Now`;
+  return `${loop.content?.displayName || copy.player} · Cast.meNOW!`;
 }
 
 function nextSlide() {
@@ -214,13 +222,18 @@ function showSlide(index) {
   video.pause();
   video.removeAttribute('src');
   video.load();
+  webpage.hidden = slide.kind !== 'webpage';
+  webpage.querySelector('iframe')?.remove();
 
   if (slide.kind === 'video') {
     playVideo(slide.url, sequence);
     return;
   }
 
-  if (!localInfo.hidden) {
+  if (slide.kind === 'webpage') {
+    duration = Math.min(60, Math.max(2, Number(slide.seconds) || 6));
+    showWebpage(slide, sequence);
+  } else if (!localInfo.hidden) {
     updateLocalInfo(slide.kind);
   } else if (slide.kind === 'birthday') {
     birthday.replaceChildren(birthdaySlides.create(slide, {
@@ -278,6 +291,38 @@ function showSlide(index) {
     photo.alt = slide.name || '';
   }
   slideTimer = window.setTimeout(nextSlide, duration * 1000);
+}
+
+function showWebpage(slide, sequence) {
+  webpageStatus.hidden = false;
+  webpageStatus.textContent = copy.loadingWebpage;
+  let url;
+  try {
+    url = new URL(slide.url, window.location.href);
+    if (!slide.url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Unsupported page URL.');
+  } catch {
+    webpageStatus.textContent = copy.webpageUnavailable;
+    return;
+  }
+
+  const frame = document.createElement('iframe');
+  frame.className = 'webpage-frame';
+  frame.title = slide.title || slide.name || copy.webpage;
+  // An opaque origin keeps uploaded HTML isolated from controller and player state.
+  const remoteOrigin = /^https?:\/\//i.test(slide.url) && url.origin !== window.location.origin;
+  frame.setAttribute('sandbox', 'allow-scripts allow-forms' + (remoteOrigin ? ' allow-same-origin' : ''));
+  frame.referrerPolicy = 'no-referrer';
+  frame.addEventListener('load', () => {
+    if (sequence === slideSequence) webpageStatus.hidden = true;
+  });
+  frame.addEventListener('error', () => {
+    if (sequence === slideSequence) {
+      webpageStatus.hidden = false;
+      webpageStatus.textContent = copy.webpageUnavailable;
+    }
+  });
+  frame.src = url.href;
+  webpage.prepend(frame);
 }
 
 function localInfoNow() {
@@ -585,7 +630,7 @@ async function startMyTv() {
       throw new Error('My TV session is unavailable.');
     }
   } catch {
-    myTvStatus.textContent = 'Waiting for the Cast Me Now controller. Retrying…';
+    myTvStatus.textContent = 'Waiting for the Cast.meNOW! controller. Retrying…';
   }
 
   window.setTimeout(startMyTv, retrySeconds * 1000);
@@ -593,7 +638,7 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true`;
+    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true`;
     const response = await fetch(loopPath, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {

@@ -1,24 +1,26 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-brand="menow" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Player setup · Cast Me Now</title>
+    <title>Player setup · Cast.meNOW!</title>
+    <link rel="stylesheet" href="/controller.css">
     <style>
-        body { margin: 0; background: #f4f6fb; color: #17223b; font: 1rem/1.5 system-ui, sans-serif; }
-        main { max-width: 36rem; margin: 2.5rem auto; padding: 0 1.25rem; }
+        main { width: min(100% - 2.5rem, 38rem); margin: 2.5rem auto; padding: 0; }
         h1 { margin: 0 0 0.75rem; line-height: 1.15; }
-        .brand { margin: 0 0 0.75rem; font-weight: 650; }
+        .brand { display: block; width: 16rem; max-width: 100%; margin: 0 0 2rem; }
+        .brand img { display: block; width: 100%; height: auto; }
+        p { margin: 0.85rem 0; }
+        ul { padding-left: 1.25rem; }
         li { margin: 0.35rem 0; }
-        a { color: #2649ae; }
-        pre { overflow-x: auto; padding: 0.6rem; background: white; border: 1px solid #aeb9cc; border-radius: 0.3rem; }
+        pre { overflow-x: auto; padding: 0.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.45rem; }
         label { display: block; margin: 1.5rem 0 0.3rem; font-weight: 650; }
-        input { box-sizing: border-box; width: 100%; padding: 0.5rem; color: inherit; background: white; border: 1px solid #aeb9cc; border-radius: 0.3rem; font: inherit; }
+        input { padding: 0.6rem; }
     </style>
 </head>
 <body>
     <main>
-        <p class="brand">Cast Me Now</p>
+        <a class="brand" href="/" aria-label="Cast.meNOW! projects"><img src="/assets/brand/cast-dark.png" width="2172" height="724" alt="Cast.meNOW!"></a>
         <h1>Player setup</h1>
         <p>Download the player for your device. For the Windows ZIP or Linux archive, extract it and follow the included README using the controller address below.</p>
         <ul>

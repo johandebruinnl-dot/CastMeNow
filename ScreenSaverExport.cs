@@ -43,7 +43,9 @@ internal sealed partial class PlaylistStore
             }
 
             var dutch = defaultLanguage == "nl";
-            var slides = items.Select(item => IsLocalSlide(item.Kind)
+            var slides = items.Select(item => item.Kind == "webpage"
+                ? WebpagePlaceholder(Playback(project, item), dutch, offline: true)
+                : IsLocalSlide(item.Kind)
                 ? OfflinePlaceholder(item, dutch)
                 : Playback(project, item) with { Url = LocalAsset(item.AssetId), BackgroundUrl = LocalAsset(item.BackgroundAssetId) })
                 .ToArray();

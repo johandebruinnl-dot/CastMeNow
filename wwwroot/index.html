@@ -3,9 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cast Me Now · Controller</title>
+    <title>Cast.meNOW! · Controller</title>
     <script src="/controller-theme.js"></script>
     <link rel="stylesheet" href="/controller.css">
+    <link rel="stylesheet" id="controller-eltra-styles" href="/controller-eltra.css" disabled>
     <link rel="stylesheet" href="/player/announcement-templates.css">
     <link rel="stylesheet" href="/player/birthday-slide.css">
     <link rel="stylesheet" href="/player/extra-slides.css">
@@ -20,10 +21,11 @@
 <body>
     <header class="masthead" id="controller-header">
         <div class="masthead-content">
-            <div class="masthead-brand">
-                <img class="brand-logo" src="/player/brands/eltra.svg" width="209" height="56" alt="Eltra">
-                <a class="wordmark" href="/" aria-label="Cast Me Now projects">Cast Me Now</a>
-            </div>
+            <a class="masthead-brand" href="/" aria-label="Cast.meNOW! projects">
+                <img class="brand-logo brand-logo-menow" src="/assets/brand/cast-dark.png" width="2172" height="724" alt="Cast.meNOW!">
+                <img class="brand-logo brand-logo-eltra" src="/player/brands/eltra.svg" width="209" height="56" alt="Eltra">
+                <span class="wordmark">Cast Me Now</span>
+            </a>
             <nav class="top-nav" aria-label="Controller sections">
                 <a href="/">Projects</a>
                 <a href="/players">Registered Players</a>
@@ -45,7 +47,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.9.2">v1.9.2</span>
+                    <span class="controller-version" aria-label="Controller version 1.9.3">v1.9.3</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
@@ -108,13 +110,14 @@
                         <p class="hint">Items play from top to bottom, then repeat.</p>
                         <div class="sequence-actions">
                             <button class="button tint compact" id="add-media" type="button">+ Add media</button>
+                            <button class="button secondary compact" id="add-webpage" type="button" aria-haspopup="dialog">+ Add webpage</button>
                             <button class="button secondary compact" id="add-announcement" type="button" aria-haspopup="dialog">+ Add announcement</button>
                             <button class="button secondary compact" id="add-local-slides" type="button">+ Add Traffic &amp; Weather</button>
                         </div>
                         <ol class="sequence-list" id="sequence-list"></ol>
                         <div class="empty-sequence" id="sequence-empty" hidden>
                             <strong>Your loop is empty</strong>
-                            <p>Start with an announcement, photo, or MP4.</p>
+                            <p>Start with an announcement, webpage, photo, or MP4.</p>
                         </div>
                         <div class="item-actions" id="item-actions" hidden>
                             <button class="button quiet compact" id="move-up" type="button">↑ Move up</button>
@@ -136,6 +139,15 @@
 
                         <div id="item-settings" hidden>
                             <h3>Slide settings</h3>
+                            <div id="webpage-fields" hidden>
+                                <label for="item-webpage-title">Page name (optional)</label>
+                                <input id="item-webpage-title" type="text" maxlength="100">
+                                <div id="webpage-url-field">
+                                    <label for="item-website-url">Web address</label>
+                                    <input id="item-website-url" type="url" maxlength="2048" placeholder="https://example.com/display">
+                                </div>
+                                <p class="hint">The page fills the player screen for the selected duration. Online pages need a connection and must allow embedded display.</p>
+                            </div>
                             <datalist id="slide-text-palette">
                                 <option value="#ffffff" label="White"></option>
                                 <option value="#101820" label="Charcoal"></option>
@@ -429,7 +441,7 @@
         <header class="page-heading">
             <div class="heading-copy">
                 <h1 id="downloads-heading">Player Downloads</h1>
-                <p>Set up a Cast Me Now player on your display computer.</p>
+                <p>Set up a Cast.meNOW! player on your display computer.</p>
             </div>
         </header>
         <div class="settings-grid">
@@ -468,6 +480,15 @@
             </div>
         </header>
         <div class="settings-grid">
+            <section class="panel settings-panel" aria-labelledby="controller-brand-heading">
+                <h2 id="controller-brand-heading">Controller appearance</h2>
+                <label for="controller-brand">Brand</label>
+                <select id="controller-brand" aria-describedby="controller-brand-hint">
+                    <option value="menow">MeNOW family</option>
+                    <option value="eltra">Eltra</option>
+                </select>
+                <p class="hint" id="controller-brand-hint">MeNOW is the primary appearance. Choose Eltra to restore its logo and controller styling. This browser remembers your choice.</p>
+            </section>
             <section class="panel settings-panel" aria-labelledby="media-storage-heading">
                 <h2 id="media-storage-heading">Media storage</h2>
                 <dl class="settings-values">
@@ -578,7 +599,7 @@
     <dialog id="project-export-dialog" aria-labelledby="project-export-heading">
         <div class="dialog-body">
             <h2 id="project-export-heading">Export project</h2>
-            <p class="hint">Save the current draft in slide order. MP4 and Windows screen saver exports play videos and animations. PDF and PowerPoint use still frames. Traffic and weather show setup slides in all formats.</p>
+            <p class="hint">Save the current draft in slide order. MP4 and Windows screen saver exports play videos and animations. PDF and PowerPoint use still frames. Traffic and weather show setup slides in all formats. Webpages show a page reference in exports.</p>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-project-export" type="button" autofocus>Cancel</button>
                 <button class="button secondary" id="export-project-pdf" type="button">Export to PDF</button>
@@ -655,6 +676,26 @@
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-media" type="button">Cancel</button>
                 <button class="button primary" id="insert-media" type="submit" disabled>Insert in loop</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="webpage-dialog" aria-labelledby="webpage-dialog-heading">
+        <form id="webpage-form" class="dialog-body">
+            <h2 id="webpage-dialog-heading">Add webpage</h2>
+            <p class="hint">Rotate pages in your loop. Each page fills the display while the player is in fullscreen.</p>
+            <label for="webpage-url">Web address</label>
+            <input id="webpage-url" type="url" maxlength="2048" required placeholder="https://example.com/display" autofocus>
+            <p class="hint">Use a public or intranet page that allows embedded display and is reachable from each player.</p>
+            <label for="webpage-title">Page name (optional)</label>
+            <input id="webpage-title" type="text" maxlength="100">
+            <label for="webpage-duration">Duration (seconds)</label>
+            <input id="webpage-duration" type="number" min="2" max="60" step="1" value="30" required>
+            <p class="error" id="webpage-error" role="alert"></p>
+            <div class="dialog-actions">
+                <button class="button quiet" id="cancel-webpage" type="button">Cancel</button>
+                <button class="button secondary" id="import-webpage" type="button">Choose local HTML</button>
+                <button class="button primary" type="submit">Insert webpage</button>
             </div>
         </form>
     </dialog>

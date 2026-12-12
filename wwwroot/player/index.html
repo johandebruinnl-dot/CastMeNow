@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cast Me Now Player</title>
+  <title>Cast.meNOW! Player</title>
   <link rel="stylesheet" href="/player/player.css">
   <link rel="stylesheet" href="/player/announcement-templates.css">
   <link rel="stylesheet" href="/player/birthday-slide.css">
@@ -13,13 +13,13 @@
   <script src="/player/player.js" defer></script>
 </head>
 <body>
-  <main class="stage" aria-label="Cast Me Now playlist">
-    <p class="waiting" id="waiting" role="status">Connecting to Cast Me Now…</p>
+  <main class="stage" aria-label="Cast.meNOW! playlist">
+    <p class="waiting" id="waiting" role="status">Connecting to Cast.meNOW!…</p>
     <section class="my-tv" id="my-tv" aria-labelledby="my-tv-heading" hidden>
       <div>
         <h1 id="my-tv-heading">My TV</h1>
         <p id="my-tv-code" class="my-tv-code" aria-live="polite" hidden></p>
-        <p id="my-tv-status" role="status">Connecting to Cast Me Now…</p>
+        <p id="my-tv-status" role="status">Connecting to Cast.meNOW!…</p>
       </div>
     </section>
     <section class="announcement" id="announcement" hidden>
@@ -53,6 +53,9 @@
         </section>
         <p class="local-source" id="local-source"></p>
       </div>
+    </section>
+    <section class="webpage" id="webpage" hidden>
+      <p class="webpage-status" id="webpage-status" role="status"></p>
     </section>
     <img class="photo" id="photo" alt="" hidden>
     <video class="video" id="video" preload="none" muted playsinline hidden></video>

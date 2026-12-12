@@ -139,8 +139,9 @@ internal sealed class MediaStorageSettings
         PrepareDirectory(destination);
         foreach (var file in new DirectoryInfo(source).EnumerateFiles())
         {
-            if (file.Extension is not (".image" or ".mp4")) continue;
+            if (file.Extension is not (".image" or ".mp4" or ".html")) continue;
             var id = Path.GetFileNameWithoutExtension(file.Name);
+            if (file.Extension == ".html" && id.StartsWith("html-", StringComparison.Ordinal)) id = id[5..];
             if (id.Length != 64 || !id.All(char.IsAsciiHexDigit)) continue;
             if ((file.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("A source media file is a symbolic link.");
 

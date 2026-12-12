@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
 
 internal sealed partial class PlaylistStore
@@ -113,17 +115,22 @@ internal sealed partial class PlaylistStore
 
         var name = Path.GetFileName(file.FileName.Replace('\\', '/')).Trim();
         var isVideo = name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase);
+        var isWebpage = Path.GetExtension(name).ToLowerInvariant() is ".html" or ".htm";
         using var staged = isVideo ? await StageVideo(file, cancellationToken) : null;
-        var image = isVideo ? null : await ReadProjectPhoto(file, name, cancellationToken);
+        var webpage = isWebpage ? await ReadProjectWebpage(file, cancellationToken) : null;
+        var image = isVideo || isWebpage ? null : await ReadProjectPhoto(file, name, cancellationToken);
         var asset = staged is not null
             ? new ProjectAsset(staged.Video.Id, "video", staged.Video.Name, "video/mp4")
-            : ImageAsset(image!);
+            : webpage is not null
+                ? new ProjectAsset("html-" + Convert.ToHexString(SHA256.HashData(webpage)).ToLowerInvariant(), "webpage", name, "text/html")
+                : ImageAsset(image!);
 
         lock (gate)
         {
             var project = FindProject(id);
             if (project is null) return null;
             if (staged is not null) PersistVideo(staged);
+            else if (webpage is not null) PersistProjectWebpage(asset.Id, webpage);
             else PersistProjectImage(image!);
 
             var existing = FindAsset(project, asset.Id);
@@ -254,7 +261,12 @@ internal sealed partial class PlaylistStore
             return new ProjectItem(item.Id, "video", AssetId: RequireAsset(project, item.AssetId, "video").Id);
         }
 
-        var seconds = item.Seconds ?? (IsLocalSlide(item.Kind) ? LocalSlideSeconds : DefaultSeconds);
+        var seconds = item.Seconds ?? item.Kind switch
+        {
+            "webpage" => 30,
+            "traffic" or "weather" => LocalSlideSeconds,
+            _ => DefaultSeconds
+        };
         if (seconds is < 2 or > 60) throw new ArgumentException("Slide duration must be between 2 and 60 seconds.");
         if (IsLocalSlide(item.Kind)) return new ProjectItem(item.Id, item.Kind, Seconds: seconds);
 
@@ -263,9 +275,30 @@ internal sealed partial class PlaylistStore
             return new ProjectItem(item.Id, "image", Seconds: seconds, AssetId: RequireAsset(project, item.AssetId, "image").Id);
         }
 
+        if (item.Kind == "webpage")
+        {
+            var webpageTitle = item.Title?.Trim();
+            if (webpageTitle?.Length > 100 || webpageTitle?.Any(char.IsControl) == true)
+                throw new ArgumentException("Use up to 100 characters for the webpage name.");
+            if (string.IsNullOrEmpty(webpageTitle)) webpageTitle = null;
+            var websiteUrl = item.WebsiteUrl?.Trim();
+            if (!string.IsNullOrEmpty(websiteUrl))
+            {
+                if (!string.IsNullOrEmpty(item.AssetId)) throw new ArgumentException("Choose a website URL or an uploaded HTML page.");
+                if (websiteUrl.Length > 4096 || websiteUrl.Any(char.IsControl)
+                    || !Uri.TryCreate(websiteUrl, UriKind.Absolute, out var uri)
+                    || uri.Scheme is not ("http" or "https") || string.IsNullOrEmpty(uri.Host)
+                    || !string.IsNullOrEmpty(uri.UserInfo))
+                    throw new ArgumentException("Enter an HTTP or HTTPS website URL without embedded credentials.");
+                return new ProjectItem(item.Id, "webpage", webpageTitle, Seconds: seconds, WebsiteUrl: uri.AbsoluteUri);
+            }
+            return new ProjectItem(item.Id, "webpage", webpageTitle, Seconds: seconds,
+                AssetId: RequireAsset(project, item.AssetId, "webpage").Id);
+        }
+
         if (item.Kind is not ("announcement" or "birthday" or "event" or "employee"))
         {
-            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, traffic, or weather for each loop item.");
+            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, webpage, traffic, or weather for each loop item.");
         }
 
         var title = item.Title?.Trim() ?? "";
@@ -435,7 +468,8 @@ internal sealed partial class PlaylistStore
         var asset = FindAsset(project, item.AssetId);
         var background = FindAsset(project, item.BackgroundAssetId);
         return new PlaybackItem(item.Kind, item.Title, item.Message, item.Seconds,
-            asset is null ? null : AssetUrl(asset, "/api/player/media"), asset?.Name,
+            item.Kind == "webpage" && item.WebsiteUrl is not null ? item.WebsiteUrl
+                : asset is null ? null : AssetUrl(asset, "/api/player/media"), asset?.Name,
             background is null ? null : AssetUrl(background, "/api/player/media"), item.AnnouncementTemplate,
             item.Birthdays, item.BirthdayHighlightColor, item.TitlePosition, item.TitleScale, item.MessageScale,
             item.HideAnnouncementLabel, item.BirthdayTextScale, item.BirthdayCentered, item.EventDate, item.EventTime,
@@ -469,18 +503,42 @@ internal sealed partial class PlaylistStore
 
     private string ProjectImagePath(string id) => Path.GetFullPath(Path.Combine(mediaDirectory, id + ".image"));
 
-    private void PersistProjectImage(Photo photo)
+    private string ProjectWebpagePath(string id) => Path.GetFullPath(Path.Combine(mediaDirectory, id + ".html"));
+
+    private static async Task<byte[]> ReadProjectWebpage(IFormFile file, CancellationToken cancellationToken)
     {
-        var path = ProjectImagePath(photo.Id);
+        if (file.Length is < 1 or > 5 * 1024 * 1024)
+            throw new ArgumentException("Choose a self-contained HTML page up to 5 MiB.");
+        var bytes = new byte[(int)file.Length];
+        await using var input = file.OpenReadStream();
+        await input.ReadExactlyAsync(bytes, cancellationToken);
+        try
+        {
+            if (string.IsNullOrWhiteSpace(new UTF8Encoding(false, true).GetString(bytes)))
+                throw new ArgumentException("Choose an HTML page containing content.");
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new ArgumentException("Save the HTML page as UTF-8 before uploading it.");
+        }
+        return bytes;
+    }
+
+    private void PersistProjectWebpage(string id, byte[] bytes) => PersistProjectFile(ProjectWebpagePath(id), bytes);
+
+    private void PersistProjectImage(Photo photo) => PersistProjectFile(ProjectImagePath(photo.Id), photo.Bytes);
+
+    private static void PersistProjectFile(string path, byte[] bytes)
+    {
         if (File.Exists(path)) return;
 
-        Directory.CreateDirectory(mediaDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporaryFile = path + ".tmp";
         try
         {
             using (var file = File.Create(temporaryFile))
             {
-                file.Write(photo.Bytes);
+                file.Write(bytes);
                 file.Flush(flushToDisk: true);
             }
 
@@ -496,7 +554,12 @@ internal sealed partial class PlaylistStore
     {
         if (asset is null || asset.Id == SampleAssetId) return null;
 
-        var path = asset.Kind == "video" ? VideoPath(asset.Id) : ProjectImagePath(asset.Id);
+        var path = asset.Kind switch
+        {
+            "video" => VideoPath(asset.Id),
+            "webpage" => ProjectWebpagePath(asset.Id),
+            _ => ProjectImagePath(asset.Id)
+        };
         return File.Exists(path) ? new ProjectMediaFile(path, asset.ContentType) : null;
     }
 }
@@ -524,7 +587,8 @@ internal sealed record ProjectItem(string Id, string Kind, string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitleColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WebsiteUrl = null);
 internal sealed record BirthdayEntry(string? Name, string? Date);
 internal sealed record ProjectAsset(string Id, string Kind, string Name, string ContentType);
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);

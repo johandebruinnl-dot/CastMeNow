@@ -219,6 +219,7 @@
         async function prepare(item) {
             delete surface.dataset.videoSource;
             const { title, duration } = render(surface, item);
+            if (item.kind === 'webpage' && !surface.querySelector('.webpage-export-reference')) projectExport.renderWebpage(surface, item, title);
             const stageBox = { x: 0, y: 0, width: surface.clientWidth, height: surface.clientHeight, fit: 'contain' };
             let media;
             try {

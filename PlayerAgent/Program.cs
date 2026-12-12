@@ -139,9 +139,16 @@ app.MapGet("/api/player/loop", () => cache.LocalPlaylist() is { } loop
     : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapGet("/api/player/local-info", (ControllerSync sync, HttpResponse response, CancellationToken cancellationToken)
     => sync.LocalInfo(response, cancellationToken));
-app.MapGet("/api/player/media/{id:guid}/{name}", (Guid id, string name) => cache.FindMedia(id, name) is { } asset
-    ? Results.File(asset.Path, asset.ContentType, enableRangeProcessing: true)
-    : Results.NotFound());
+app.MapGet("/api/player/media/{id:guid}/{name}", (Guid id, string name, HttpResponse response) =>
+{
+    if (cache.FindMedia(id, name) is not { } asset) return Results.NotFound();
+    if (asset.ContentType == "text/html")
+    {
+        response.Headers.ContentSecurityPolicy = "sandbox allow-scripts allow-forms";
+        return Results.File(asset.Path, "text/html; charset=utf-8");
+    }
+    return Results.File(asset.Path, asset.ContentType, enableRangeProcessing: true);
+});
 app.MapPost("/api/player/check-in", (DisplayCheckIn checkIn, ControllerSync sync) =>
 {
     sync.Observe(checkIn);

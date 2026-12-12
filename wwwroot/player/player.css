@@ -29,10 +29,36 @@ body {
   transform: translate(-50%, -50%) rotate(90deg);
 }
 
-.announcement, .photo, .video, .waiting, .local-info {
+.announcement, .photo, .video, .waiting, .local-info, .webpage {
   position: absolute;
   inset: 0;
   margin: 0;
+}
+
+.webpage { background: #fff; }
+
+.webpage-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+
+.webpage-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 8%;
+  background: #111522;
+  color: #f4f6fc;
+  text-align: center;
+  font-size: clamp(1rem, 2.5cqw, 3rem);
+  font-family: 'DM Sans', system-ui, sans-serif;
+  pointer-events: none;
 }
 
 .my-tv {
@@ -42,14 +68,16 @@ body {
   place-items: center;
   padding: 5vw;
   text-align: center;
-  background: linear-gradient(125deg, #10283e, #07516a);
+  background: #111522;
+  color: #f4f6fc;
+  font-family: 'DM Sans', system-ui, sans-serif;
 }
 
 .my-tv h1 { margin: 0 0 1rem; font-size: clamp(2rem, 5vw, 5rem); }
 .my-tv p { margin: 0 auto; max-width: 38ch; font-size: clamp(1.1rem, 2.6vw, 2.8rem); }
 .my-tv .my-tv-code {
   margin-bottom: 1rem;
-  color: #a6eeff;
+  color: #ffae55;
   font-size: clamp(4rem, 14vw, 12rem);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
@@ -314,6 +342,9 @@ body {
   padding: 8%;
   text-align: center;
   font-size: clamp(1rem, 2.5cqw, 3rem);
+  background: #111522;
+  color: #f4f6fc;
+  font-family: 'DM Sans', system-ui, sans-serif;
 }
 
 .fullscreen {
@@ -321,10 +352,11 @@ body {
   right: 1rem;
   bottom: 1rem;
   padding: 0.65rem 1rem;
-  border: 1px solid #9bc7eb;
+  border: 1px solid #343c50;
   border-radius: 0.45rem;
-  color: #fff;
-  background: #0c2842;
+  color: #161c2b;
+  background: #f6942c;
+  font-family: 'DM Sans', system-ui, sans-serif;
   cursor: pointer;
   opacity: 0;
 }

@@ -65,6 +65,28 @@
         }
     }
 
+    function renderWebpage(surface, item, sourceLabel) {
+        const title = item.title || sourceLabel || (item.websiteUrl ? 'Website' : 'Local HTML page');
+        const reference = document.createElement('section');
+        reference.className = 'webpage-export-reference';
+        reference.style.cssText = 'position:absolute;inset:0;display:grid;align-content:center;gap:28px;padding:96px 128px;background:#111522;color:#f4f6fc;font-family:system-ui,sans-serif;overflow-wrap:anywhere;';
+        const label = document.createElement('p');
+        label.style.cssText = 'margin:0;color:#ffae55;font-size:26px;font-weight:700;';
+        label.textContent = item.websiteUrl ? 'Website' : 'Local HTML page';
+        const heading = document.createElement('h1');
+        heading.style.cssText = 'margin:0;font-size:64px;line-height:1.15;max-height:222px;overflow:hidden;';
+        heading.textContent = title;
+        const source = document.createElement('p');
+        source.style.cssText = 'margin:0;font-size:30px;line-height:1.4;max-height:168px;overflow:hidden;';
+        source.textContent = item.websiteUrl || sourceLabel || 'Uploaded HTML';
+        const explanation = document.createElement('p');
+        explanation.style.cssText = 'margin:0;font-size:28px;line-height:1.4;color:#bec7d7;';
+        explanation.textContent = 'This page plays in the Cast.meNOW! loop. This export includes a reference slide for the page.';
+        reference.append(label, heading, source, explanation);
+        surface.replaceChildren(reference);
+        return title;
+    }
+
     const loadSnapshots = () => load(vendor + 'html-to-image.js');
 
     async function snapshots(surface, title) {
@@ -110,6 +132,7 @@
             for (const [index, item] of items.entries()) {
                 progress(index + 1, items.length);
                 const title = render(surface, item);
+                if (item.kind === 'webpage' && !surface.querySelector('.webpage-export-reference')) renderWebpage(surface, item, title);
                 slides.push(...await snapshots(surface, title));
             }
             await projectExportFiles.save(format, name, slides, handle);
@@ -118,5 +141,5 @@
         }
     }
 
-    window.projectExport = { create, loadSnapshots, prepareSnapshot };
+    window.projectExport = { create, loadSnapshots, prepareSnapshot, renderWebpage };
 })();

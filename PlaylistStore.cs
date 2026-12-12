@@ -85,7 +85,8 @@ internal sealed partial class PlaylistStore
     }
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
-        bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null, string defaultLanguage = "en")
+        bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null, string defaultLanguage = "en",
+        bool webpageSlides = false)
     {
         lock (gate)
         {
@@ -95,7 +96,7 @@ internal sealed partial class PlaylistStore
             var dutch = string.IsNullOrEmpty(country) ? defaultLanguage == "nl"
                 : string.Equals(country, "NL", StringComparison.OrdinalIgnoreCase);
             if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
-                || (!eventEmployeeSlides && item.Kind is ("event" or "employee"))))
+                || (!eventEmployeeSlides && item.Kind is ("event" or "employee")) || (!webpageSlides && item.Kind == "webpage")))
             {
                 active = active with
                 {
@@ -103,6 +104,7 @@ internal sealed partial class PlaylistStore
                     {
                         "birthday" when !birthdaySlides => BirthdayFallback(item, dutch),
                         "event" or "employee" when !eventEmployeeSlides => AnnouncementFallback(item),
+                        "webpage" when !webpageSlides => WebpagePlaceholder(item, dutch, offline: false),
                         _ => item
                     }).ToArray()
                 };
@@ -124,6 +126,13 @@ internal sealed partial class PlaylistStore
                 LocationRevision = locationRevision, Country = country, DefaultLanguage = defaultLanguage };
         }
     }
+
+    private static PlaybackItem WebpagePlaceholder(PlaybackItem item, bool dutch, bool offline) => new("announcement",
+        item.Title ?? item.Name ?? (dutch ? "Webpagina" : "Webpage"),
+        offline ? (dutch ? "Deze webpagina is beschikbaar in de gepubliceerde afspeellijst."
+            : "This webpage is available in the published loop.")
+            : (dutch ? "Werk deze speler bij om webpagina's te tonen." : "Update this player to show webpages."),
+        item.Seconds);
 
     private static PlaybackItem BirthdayFallback(PlaybackItem item, bool dutch) => item with
     {

@@ -5,6 +5,7 @@ internal sealed class PlaybackCache
 {
     private const long MaxImageBytes = 10 * 1024 * 1024;
     private const long MaxVideoBytes = 512 * 1024 * 1024;
+    private const long MaxWebpageBytes = 5 * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly Dictionary<string, string> MediaTypes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -13,7 +14,8 @@ internal sealed class PlaybackCache
         [".gif"] = "image/gif",
         [".webp"] = "image/webp",
         [".svg"] = "image/svg+xml",
-        [".mp4"] = "video/mp4"
+        [".mp4"] = "video/mp4",
+        [".html"] = "text/html"
     };
 
     private readonly string mediaDirectory;
@@ -59,7 +61,7 @@ internal sealed class PlaybackCache
             } : null,
             Items = snapshot.Source.Items?.Select(item => item with
             {
-                Url = LocalUrl(item.Url),
+                Url = item.Kind == "webpage" && IsRemoteWebpage(item.Url) ? item.Url : LocalUrl(item.Url),
                 BackgroundUrl = LocalUrl(item.BackgroundUrl)
             }).ToArray()
         };
@@ -106,16 +108,16 @@ internal sealed class PlaybackCache
         try
         {
             var assets = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (url, video) in PlaylistAssets(playlist))
+            foreach (var (url, kind) in PlaylistAssets(playlist))
             {
                 if (url is null) throw new InvalidDataException("A playlist asset is missing its URL.");
                 if (!assets.TryGetValue(url, out var name))
                 {
-                    assets[url] = await Download(client, url, directory, assets.Count, video, cancellationToken);
+                    assets[url] = await Download(client, url, directory, assets.Count, kind, cancellationToken);
                 }
-                else if (video != (Path.GetExtension(name) == ".mp4"))
+                else if (MediaKind(Path.GetExtension(name)) != kind)
                 {
-                    throw new InvalidDataException("A playlist asset was used as both an image and a video.");
+                    throw new InvalidDataException("A playlist asset was used with incompatible media kinds.");
                 }
             }
 
@@ -149,12 +151,22 @@ internal sealed class PlaybackCache
         Volatile.Write(ref active, snapshot);
     }
 
-    private static IEnumerable<(string? Url, bool Video)> PlaylistAssets(Playlist playlist)
+    private static bool IsRemoteWebpage(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme is "http" or "https" && !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo);
+
+    private static string MediaKind(string extension) => extension switch
+    {
+        ".mp4" => "video",
+        ".html" => "webpage",
+        _ => "image"
+    };
+
+    private static IEnumerable<(string? Url, string Kind)> PlaylistAssets(Playlist playlist)
     {
         if (playlist.Items is null)
         {
-            yield return (playlist.Content!.ImageUrl, false);
-            if (playlist.Content.VideoUrl is { } videoUrl) yield return (videoUrl, true);
+            yield return (playlist.Content!.ImageUrl, "image");
+            if (playlist.Content.VideoUrl is { } videoUrl) yield return (videoUrl, "video");
             yield break;
         }
 
@@ -166,13 +178,16 @@ internal sealed class PlaybackCache
                 case "birthday":
                 case "event":
                 case "employee":
-                    if (item.BackgroundUrl is { } background) yield return (background, false);
+                    if (item.BackgroundUrl is { } background) yield return (background, "image");
                     break;
                 case "image":
-                    yield return (item.Url, false);
+                    yield return (item.Url, "image");
                     break;
                 case "video":
-                    yield return (item.Url, true);
+                    yield return (item.Url, "video");
+                    break;
+                case "webpage":
+                    if (!IsRemoteWebpage(item.Url)) yield return (item.Url, "webpage");
                     break;
                 case "traffic":
                 case "weather":
@@ -200,7 +215,7 @@ internal sealed class PlaybackCache
         return true;
     }
 
-    private async Task<string> Download(HttpClient client, string path, string directory, int index, bool video, CancellationToken cancellationToken)
+    private async Task<string> Download(HttpClient client, string path, string directory, int index, string kind, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(path) || !path.StartsWith('/') || path.StartsWith("//") || path.Contains('\\')
             || !Uri.TryCreate(Controller, path, out var mediaUrl) || mediaUrl.GetLeftPart(UriPartial.Authority) != Controller.GetLeftPart(UriPartial.Authority))
@@ -212,12 +227,12 @@ internal sealed class PlaybackCache
         response.EnsureSuccessStatusCode();
         var mediaType = response.Content.Headers.ContentType?.MediaType;
         var extension = MediaTypes.FirstOrDefault(pair => string.Equals(pair.Value, mediaType, StringComparison.OrdinalIgnoreCase)).Key;
-        if (extension is null || video != (extension == ".mp4"))
+        if (extension is null || MediaKind(extension) != kind)
         {
-            throw new InvalidDataException("A playlist asset was not a supported image or MP4.");
+            throw new InvalidDataException("A playlist asset was not a supported image, MP4, or HTML page.");
         }
 
-        var maximum = video ? MaxVideoBytes : MaxImageBytes;
+        var maximum = kind switch { "video" => MaxVideoBytes, "webpage" => MaxWebpageBytes, _ => MaxImageBytes };
         if (response.Content.Headers.ContentLength > maximum)
         {
             throw new InvalidDataException("A playlist asset exceeded the download limit.");
