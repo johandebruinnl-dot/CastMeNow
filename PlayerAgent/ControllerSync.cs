@@ -37,6 +37,29 @@ internal sealed class ControllerSync(PlaybackCache cache, ILogger<ControllerSync
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 
+    public async Task<IResult> CalendarInfo(string sourceId, HttpResponse playerResponse, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParseExact(sourceId, "N", out _) || cache.LocalPlaylist()?.Items?.Any(item =>
+            item.Kind == "room-calendar" && string.Equals(item.CalendarSourceId, sourceId, StringComparison.Ordinal)) != true)
+            return Results.NotFound();
+        try
+        {
+            // Calendar values are proxied directly to the display and never written into the playback cache.
+            using var response = await client.GetAsync($"/api/player/calendars/{sourceId}?deviceId={cache.DeviceId:D}", cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                var snapshot = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (response.Headers.Date is { } date)
+                    playerResponse.Headers.Date = date.UtcDateTime.ToString("R", CultureInfo.InvariantCulture);
+                return Results.Content(snapshot, "application/json");
+            }
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return Results.NotFound();
+        }
+        catch (HttpRequestException) { }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         string? lastError = null;
@@ -89,7 +112,7 @@ internal sealed class ControllerSync(PlaybackCache cache, ILogger<ControllerSync
         registrationResult.EnsureSuccessStatusCode();
 
         var playlist = await client.GetFromJsonAsync<Playlist>(
-            $"/api/player/loop?deviceId={cache.DeviceId:D}&localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true", cancellationToken)
+            $"/api/player/loop?deviceId={cache.DeviceId:D}&localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true&calendarSlides=true", cancellationToken)
             ?? throw new InvalidDataException("The controller returned an empty playlist.");
         if (await cache.Update(client, playlist, cancellationToken))
         {

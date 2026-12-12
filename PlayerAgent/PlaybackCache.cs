@@ -193,6 +193,10 @@ internal sealed class PlaybackCache
                 case "weather":
                 case "weather-traffic":
                     break;
+                case "room-calendar":
+                    if (item.CalendarSourceId is not null && !Guid.TryParseExact(item.CalendarSourceId, "N", out _))
+                        throw new InvalidDataException("The calendar source reference was invalid.");
+                    break;
                 default:
                     throw new InvalidDataException("The playlist contains an unsupported item.");
             }
@@ -316,7 +320,8 @@ internal sealed record PlaylistItem(string Kind, string? Title, string? Message,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitleColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CalendarSourceId = null);
 internal sealed record BirthdayEntry(string Name, string Date);
 internal sealed record CachedPlaylist(Guid Id, Uri Controller, Playlist Source, Dictionary<string, string> Assets);
 internal sealed record MediaAsset(string Path, string ContentType);

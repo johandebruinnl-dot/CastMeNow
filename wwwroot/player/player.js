@@ -13,6 +13,7 @@ const announcementMotion = document.querySelector('#announcement-motion');
 const birthday = document.querySelector('#birthday');
 const extraSlide = document.querySelector('#extra-slide');
 const weatherTraffic = document.querySelector('#weather-traffic');
+const roomCalendar = document.querySelector('#room-calendar');
 const background = document.querySelector('#announcement-background');
 const title = document.querySelector('#title');
 const message = document.querySelector('#message');
@@ -152,6 +153,12 @@ let slideSequence = 0;
 let slideTimer;
 let controlsTimer;
 let weatherTrafficContent;
+let calendarRequest;
+let calendarRefreshTimer;
+let calendarRepaintTimer;
+let calendarSnapshot;
+let calendarClockOffset;
+let calendarContent;
 
 announcementMotion.addEventListener('playing', () => {
   if (!announcementMotion.hidden) announcement.toggleAttribute('data-welcome-motion', true);
@@ -207,6 +214,7 @@ function nextSlide() {
 
 function showSlide(index) {
   clearTimeout(slideTimer);
+  stopCalendar();
   const sequence = ++slideSequence;
   slideIndex = index;
   const slide = slides[index];
@@ -220,6 +228,7 @@ function showSlide(index) {
   weatherTraffic.hidden = slide.kind !== 'weather-traffic';
   weatherTraffic.replaceChildren();
   weatherTrafficContent = undefined;
+  roomCalendar.hidden = slide.kind !== 'room-calendar';
   let duration = slide.seconds || 6;
   photo.hidden = slide.kind !== 'image';
   localInfo.hidden = slide.kind !== 'weather' && slide.kind !== 'traffic';
@@ -235,7 +244,10 @@ function showSlide(index) {
     return;
   }
 
-  if (slide.kind === 'weather-traffic') {
+  if (slide.kind === 'room-calendar') {
+    duration = Math.min(60, Math.max(2, Number(slide.seconds) || 30));
+    startCalendar(slide, sequence);
+  } else if (slide.kind === 'weather-traffic') {
     duration = Math.min(60, Math.max(2, Number(slide.seconds) || 30));
     updateLocalInfo(slide.kind);
   } else if (slide.kind === 'webpage') {
@@ -336,6 +348,75 @@ function showWebpage(slide, sequence) {
 function localInfoNow() {
   return localSnapshot ? localSnapshot.clockOffset + performance.now() : Date.now();
 }
+
+function stopCalendar() {
+  clearTimeout(calendarRefreshTimer);
+  clearTimeout(calendarRepaintTimer);
+  calendarRequest?.abort();
+  calendarRequest = undefined;
+  calendarSnapshot = undefined;
+  calendarClockOffset = undefined;
+  calendarContent = undefined;
+  roomCalendar.replaceChildren();
+}
+
+function startCalendar(slide, sequence) {
+  const active = () => sequence === slideSequence && !roomCalendar.hidden;
+  const paint = () => {
+    if (!active()) return;
+    const now = calendarClockOffset === undefined ? Date.now() : calendarClockOffset + performance.now();
+    const options = { language, now, offline: isOffline };
+    if (!calendarContent) {
+      calendarContent = calendarSlide.create({ ...options, snapshot: calendarSnapshot });
+      roomCalendar.append(calendarContent);
+    } else calendarSlide.update(calendarContent, calendarSnapshot, options);
+    calendarRepaintTimer = setTimeout(paint, 1000);
+  };
+  async function refresh() {
+    if (!active() || isOffline || !/^[a-f0-9]{32}$/i.test(slide.calendarSourceId || '')) return;
+    const request = new AbortController();
+    calendarRequest = request;
+    const deadline = setTimeout(() => request.abort(), 10000);
+    const startedAt = performance.now();
+    try {
+      const response = await fetch(`${playerApi}/calendars/${encodeURIComponent(slide.calendarSourceId)}`, {
+        cache: 'no-store', signal: request.signal,
+      });
+      if (!response.ok) throw new Error('Calendar unavailable.');
+      const data = await response.json();
+      if (!active()) return;
+      calendarSnapshot = data;
+      const serverNow = Date.parse(data.serverNow);
+      const serverDate = Date.parse(response.headers.get('Date'));
+      calendarClockOffset = (Number.isFinite(serverNow) ? serverNow : Number.isFinite(serverDate) ? serverDate : Date.now()) - startedAt;
+    } catch {
+      if (active()) calendarSnapshot = { status: 'error' };
+    } finally {
+      clearTimeout(deadline);
+      if (calendarRequest === request) calendarRequest = undefined;
+      if (active()) {
+        clearTimeout(calendarRepaintTimer);
+        paint();
+        calendarRefreshTimer = setTimeout(refresh, 15000);
+      }
+    }
+  }
+  if (!slide.calendarSourceId) calendarSnapshot = null;
+  paint();
+  refresh();
+}
+
+window.addEventListener('pagehide', stopCalendar);
+window.addEventListener('pageshow', event => {
+  if (event.persisted && slides[slideIndex]?.kind === 'room-calendar') showSlide(slideIndex);
+});
+window.addEventListener('offline', () => {
+  if (!roomCalendar.hidden) {
+    calendarRequest?.abort();
+    calendarSnapshot = { status: 'error' };
+    if (calendarContent) calendarSlide.update(calendarContent, calendarSnapshot, { language, now: Date.now(), offline: isOffline });
+  }
+});
 
 function currentFeed(kind) {
   const feed = localSnapshot?.data[kind];
@@ -660,7 +741,7 @@ async function startMyTv() {
 
 async function checkForUpdate() {
   try {
-    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true`;
+    const loopPath = isOffline ? '/loop.json' : `${playerApi}/loop?localSlides=true&birthdaySlides=true&eventEmployeeSlides=true&webpageSlides=true&weatherTrafficSlides=true&calendarSlides=true`;
     const response = await fetch(loopPath, { signal: timeoutSignal(8000) });
     if (isMyTv && response.status === 401) {
       if (activeVersion !== undefined) {

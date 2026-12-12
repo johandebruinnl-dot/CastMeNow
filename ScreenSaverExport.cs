@@ -45,6 +45,10 @@ internal sealed partial class PlaylistStore
             var dutch = defaultLanguage == "nl";
             var slides = items.Select(item => item.Kind == "webpage"
                 ? WebpagePlaceholder(Playback(project, item), dutch, offline: true)
+                : item.Kind == "room-calendar"
+                ? new PlaybackItem("announcement", dutch ? "Ruimtekalender" : "Room calendar",
+                    dutch ? "Voor de ruimtekalender is een verbonden speler nodig."
+                        : "The room calendar requires a connected player.", item.Seconds)
                 : IsLocalSlide(item.Kind)
                 ? OfflinePlaceholder(item, dutch)
                 : Playback(project, item) with { Url = LocalAsset(item.AssetId), BackgroundUrl = LocalAsset(item.BackgroundAssetId) })
@@ -83,6 +87,7 @@ internal static class ScreenSaverExport
         "player/announcement-templates.css", "player/birthday-slide.js", "player/birthday-slide.css",
         "player/extra-slides.js", "player/extra-slides.css",
         "player/weather-traffic-slide.js", "player/weather-traffic-slide.css",
+        "player/calendar-slide.js", "player/calendar-slide.css",
         "assets/brand/cast-dark.png", "assets/brand/dm-sans-variable.ttf", "assets/brand/instrument-sans-variable.ttf",
         "assets/brand/OFL-DM-Sans.txt", "assets/brand/OFL-Instrument-Sans.txt",
         "player/backgrounds/erasmus-traffic.jpg", "player/backgrounds/dutch-polders.jpg",

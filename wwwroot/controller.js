@@ -32,7 +32,7 @@ const publishTarget = $('publish-target');
 const groupsPath = '/api/controller/groups';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather', webpage: 'Webpage', 'weather-traffic': 'Weather & traffic' };
+const kindLabel = { announcement: 'Announcement', birthday: 'Birthday', event: 'Event', employee: 'New employee', image: 'Photo', video: 'Video', traffic: 'Traffic', weather: 'Weather', webpage: 'Webpage', 'weather-traffic': 'Weather & traffic', 'room-calendar': 'Room calendar' };
 const announcementTemplates = new Map([
     ['', { name: 'Classic', description: 'Dark gradient with a simple text layout.' }],
     ['eltra', { name: 'Eltra', description: 'White masthead, blue machinery hero, and orange circuit artwork.', previewTitle: 'Engineering update' }],
@@ -94,6 +94,12 @@ let weatherTrafficPreviewRequest;
 let weatherTrafficPreviewTimer;
 let weatherTrafficPreviewExpiryTimer;
 let weatherTrafficPreviewPlayersKey = '';
+let calendarSources = [];
+let calendarPreviewRequest;
+let calendarPreviewTimer;
+let calendarPreviewExpiryTimer;
+let templateGalleries = [];
+let projectView = 'editor';
 
 const deviceDetails = $('device-details');
 const deviceEmpty = $('device-empty');
@@ -209,6 +215,7 @@ function isLocalSlide(kind) {
 }
 
 function slideDuration(item) {
+    if (item?.kind === 'room-calendar') return 30;
     if (item?.kind === 'weather-traffic') return 30;
     if (item?.kind === 'webpage') return webpageDuration;
     if (item?.kind === 'birthday') return birthdaySlideDuration;
@@ -267,6 +274,7 @@ function updateProjectActions() {
     updatePublishButton();
     $('project-state').textContent = dirty ? 'Unsaved changes' : 'Saved project';
     $('project-state').dataset.state = dirty ? 'unsaved' : 'saved';
+    for (const gallery of templateGalleries) gallery.refresh();
 }
 
 function updatePublishButton() {
@@ -347,7 +355,7 @@ function renderSequence() {
         icon.className = 'item-symbol';
         icon.dataset.kind = item.kind;
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W', webpage: '↗', 'weather-traffic': 'W/T' }[item.kind];
+        icon.textContent = { announcement: 'Aa', birthday: 'BD', event: 'EV', employee: 'NE', image: '▧', video: '▶', traffic: 'T', weather: 'W', webpage: '↗', 'weather-traffic': 'W/T', 'room-calendar': 'CAL' }[item.kind];
         const image = item.kind === 'image' ? assetFor(item.assetId) : null;
         if (image) {
             const thumb = document.createElement('img');
@@ -387,6 +395,14 @@ function drawScreen(screen, item, asset, background, { playback = false, now, la
     }
     if (item.kind === 'weather-traffic') {
         screen.append(weatherTrafficSlide.create({
+            language,
+            now: now instanceof Date ? now.getTime() : now,
+            offline: playback || screen !== previewScreen,
+        }));
+        return;
+    }
+    if (item.kind === 'room-calendar') {
+        screen.append(calendarSlide.create({
             language,
             now: now instanceof Date ? now.getTime() : now,
             offline: playback || screen !== previewScreen,
@@ -549,9 +565,11 @@ function renderPreview(redraw = true) {
         : 'Select an item to see how it will look on the TV.';
     if (redraw) {
         stopWeatherTrafficPreview();
+        stopCalendarPreview();
         drawScreen(previewScreen, item, assetFor(item?.assetId), assetFor(item?.backgroundAssetId));
         updateTextColorControls(item);
         if (item?.kind === 'weather-traffic') startWeatherTrafficPreview();
+        if (item?.kind === 'room-calendar') startCalendarPreview();
     }
 }
 
@@ -666,6 +684,8 @@ function renderInspector() {
     $('employee-fields').hidden = !isEmployee;
     $('background-fields').hidden = !isTextSlide;
     $('weather-traffic-fields').hidden = item?.kind !== 'weather-traffic';
+    $('calendar-fields').hidden = item?.kind !== 'room-calendar';
+    if (item?.kind === 'room-calendar') renderCalendarSources();
     if (item?.kind === 'weather-traffic') updateWeatherTrafficPreviewPlayers();
     $('webpage-fields').hidden = item?.kind !== 'webpage';
     $('webpage-url-field').hidden = item?.kind !== 'webpage' || !!item.assetId;
@@ -798,6 +818,7 @@ function showProject(value) {
     dirty = false;
     $('empty-project').hidden = true;
     $('project-workspace').hidden = false;
+    setProjectView('editor');
     editorFeedback.textContent = '';
     editorError.textContent = '';
     selectItem(project.items[0]?.id ?? null);
@@ -1349,93 +1370,149 @@ function validateWebsiteUrl(value) {
     return url.href;
 }
 
+function setProjectView(view, focus = false) {
+    projectView = view;
+    for (const [name, id] of [['editor', 'project-editor'], ['templates', 'project-templates']]) {
+        const active = name === view;
+        $(id + '-tab').setAttribute('aria-selected', String(active));
+        $(id + '-tab').tabIndex = active ? 0 : -1;
+        $(id + '-panel').hidden = !active;
+    }
+    if (view === 'templates') {
+        stopWeatherTrafficPreview();
+        stopCalendarPreview();
+        for (const gallery of templateGalleries) gallery.refresh();
+    } else if (project) renderPreview();
+    if (focus) $('project-' + view + '-tab').focus();
+}
+
 function renderAnnouncementTemplates() {
     for (const [id, template] of announcementTemplates) {
         announcementTemplateInput.add(new Option(id ? template.name : 'Unbranded', id));
-        if (!id) continue;
-        const draft = {
-            kind: 'announcement',
-            announcementTemplate: id || null,
-            title: template.welcome ? template.previewTitle : '',
-            message: '',
-            seconds: template.welcome ? 10 : defaultDuration,
-        };
-        addAnnouncementChoice(template.name, template.description, draft, {
-            ...draft,
-            title: template.previewTitle || 'Team update',
-            message: template.welcome ? '' : 'Join us on Friday at 14:00.',
-        }, () => $('item-title'));
     }
-
-    const birthdayDraft = {
-        kind: 'birthday',
-        announcementTemplate: 'eltra',
-        title: '',
-        birthdayHighlightColor: defaultBirthdayHighlight,
-        seconds: birthdaySlideDuration,
+    const options = {
+        renderPreview: (screen, sample) => drawScreen(screen, sample),
+        canAdd: () => Boolean(project) && !busy,
+        onAdd: (entry, draft) => {
+            announcementDialog.close();
+            setProjectView('editor');
+            if (entry.action === 'webpage') {
+                $('add-webpage').click();
+                return;
+            }
+            const index = project.items.indexOf(selectedItem());
+            insertItem(draft, draft.announcementTemplate === 'eltra-welcome' ? 0 : index < 0 ? project.items.length : index + 1);
+            const target = draft.kind === 'birthday' ? birthdayRows.querySelector('input')
+                : draft.kind === 'room-calendar' ? $('item-calendar-source')
+                    : draft.kind === 'weather-traffic' ? $('weather-traffic-preview-player')
+                        : usesAnnouncementTemplate(draft) ? $('item-title') : $('item-duration');
+            target?.focus();
+        },
     };
-    addAnnouncementChoice('Birthday', 'Monthly birthdays with a highlight for today.', {
-        ...birthdayDraft,
-        birthdays: [{ name: '', date: '' }],
-    }, {
-        ...birthdayDraft,
-        birthdays: [{ name: 'Alex', date: birthdaySlides.dateKey() }],
-    }, () => birthdayRows.querySelector('input'));
-
-    const eventDraft = {
-        kind: 'event', announcementTemplate: null, title: '', message: '', eventDate: '', seconds: extraSlideDuration.event,
-    };
-    const exampleDate = new Date();
-    exampleDate.setDate(exampleDate.getDate() + 7);
-    addAnnouncementChoice('Event', 'A date, time, location, and details for an upcoming event.', eventDraft, {
-        ...eventDraft,
-        title: 'Team open day',
-        eventDate: exampleDate.getFullYear() + '-' + birthdaySlides.dateKey(exampleDate),
-        eventTime: '14:00',
-        eventLocation: 'Main workshop',
-        message: 'Come see what the team has been building.',
-    }, () => $('item-title'));
-
-    const employeeDraft = {
-        kind: 'employee', announcementTemplate: null, title: '', message: '',
-        employeePhotoSide: 'left', employeePhotoPosition: 'center', employeeScroll: true, seconds: extraSlideDuration.employee,
-    };
-    addAnnouncementChoice('New Employee', 'Introduce a teammate with a portrait and story.', employeeDraft, {
-        ...employeeDraft,
-        title: 'Welcome, Alex!',
-        message: 'Alex is joining the engineering team. Say hello when you see Alex in the workshop.',
-    }, () => $('item-title'));
-
-    const dashboardDraft = { kind: 'weather-traffic', seconds: 30 };
-    addAnnouncementChoice('Weather & traffic', 'Live forecasts and traffic incidents for each player’s location.',
-        dashboardDraft, dashboardDraft, () => $('weather-traffic-preview-player'));
+    templateGalleries = [
+        castTemplateLibrary.mount($('project-template-library'), options),
+        castTemplateLibrary.mount($('announcement-choices'), options),
+    ];
 }
 
-function addAnnouncementChoice(label, detail, draft, sample, focusTarget) {
-    const card = document.createElement('li');
-    card.className = 'announcement-choice';
-    const preview = document.createElement('div');
-    preview.className = 'screen';
-    preview.setAttribute('aria-hidden', 'true');
-    drawScreen(preview, sample);
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'announcement-choice-button';
-    const name = document.createElement('strong');
-    name.textContent = label;
-    const description = document.createElement('span');
-    description.className = 'hint';
-    description.textContent = detail;
-    button.append(name, description);
-    button.addEventListener('click', () => {
-        const index = project.items.indexOf(selectedItem());
-        insertItem(structuredClone(draft), draft.announcementTemplate === 'eltra-welcome' ? 0 : index + 1);
-        announcementDialog.close();
-        focusTarget()?.focus();
+for (const view of ['editor', 'templates']) {
+    const tab = $('project-' + view + '-tab');
+    tab.addEventListener('click', () => setProjectView(view));
+    tab.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const target = event.key === 'Home' ? 'editor' : event.key === 'End' ? 'templates' : view === 'editor' ? 'templates' : 'editor';
+        setProjectView(target, true);
     });
-    card.append(preview, button);
-    $('announcement-choices').append(card);
+}
+
+function renderCalendarSources() {
+    const input = $('item-calendar-source');
+    const selected = selectedItem()?.calendarSourceId || '';
+    input.replaceChildren(new Option(calendarSources.length ? 'Choose a room calendar' : 'Add a calendar source in Settings first', ''),
+        ...calendarSources.map(source => new Option(source.name, source.id)));
+    if (selected && !calendarSources.some(source => source.id === selected)) {
+        input.append(new Option('Calendar source unavailable', selected));
+    }
+    input.value = selected;
+}
+
+async function loadCalendarSources() {
+    try {
+        const [result, playerSettings] = await Promise.all([
+            requestState('/api/controller/calendars'),
+            requestState('/api/player/controller-address').catch(() => null),
+        ]);
+        if (playerSettings) savedPlayerLanguage = playerSettings.defaultLanguage === 'nl' ? 'nl' : 'en';
+        calendarSources = result.sources || [];
+        if (selectedItem()?.kind === 'room-calendar') renderCalendarSources();
+    } catch {
+        if (selectedItem()?.kind === 'room-calendar') $('calendar-preview-status').textContent = 'Could not load calendar sources. Check Calendar connections in Settings.';
+    }
+}
+
+function stopCalendarPreview() {
+    clearTimeout(calendarPreviewTimer);
+    clearTimeout(calendarPreviewExpiryTimer);
+    calendarPreviewRequest?.abort();
+    calendarPreviewRequest = null;
+}
+
+function startCalendarPreview() {
+    const sourceId = selectedItem()?.calendarSourceId;
+    const surface = previewScreen.firstElementChild;
+    const status = $('calendar-preview-status');
+    if (!sourceId || !surface) {
+        if (surface) calendarSlide.update(surface, null);
+        status.textContent = 'Choose a room calendar. Add connections and calendar sources in Settings.';
+        return;
+    }
+    let snapshot;
+    let clockOffset = Date.now() - performance.now();
+    const selected = () => surface.isConnected && projectView === 'editor'
+        && selectedItem()?.kind === 'room-calendar' && selectedItem()?.calendarSourceId === sourceId;
+    function repaint() {
+        clearTimeout(calendarPreviewExpiryTimer);
+        if (!selected()) return;
+        const now = clockOffset + performance.now();
+        calendarSlide.update(surface, snapshot, { language: savedPlayerLanguage, now });
+        if (snapshot?.status === 'ready') {
+            // Meeting boundaries and token/feed expiry can change room availability between polls.
+            calendarPreviewExpiryTimer = setTimeout(repaint, 1000);
+        }
+    }
+    async function refresh() {
+        if (!selected()) return;
+        const controller = new AbortController();
+        calendarPreviewRequest = controller;
+        const deadline = setTimeout(() => controller.abort(), 10000);
+        const startedAt = performance.now();
+        try {
+            const response = await fetch('/api/controller/calendars/sources/' + encodeURIComponent(sourceId) + '/agenda', { cache: 'no-store', signal: controller.signal });
+            if (!response.ok) throw new Error('Calendar preview unavailable.');
+            const data = await response.json();
+            if (!selected()) return;
+            snapshot = data;
+            const serverTime = Date.parse(data.serverNow);
+            const headerTime = Date.parse(response.headers.get('Date'));
+            clockOffset = Number.isFinite(serverTime) ? serverTime - startedAt
+                : Number.isFinite(headerTime) ? headerTime - startedAt : Date.now() - performance.now();
+            status.textContent = data.status === 'ready' ? 'Live calendar preview.' : data.message || 'Check this calendar connection in Settings.';
+        } catch {
+            if (!selected()) return;
+            snapshot = { status: 'error', message: 'Could not refresh the calendar. Check the connection in Settings.' };
+            status.textContent = snapshot.message;
+        } finally {
+            clearTimeout(deadline);
+            if (calendarPreviewRequest === controller) calendarPreviewRequest = null;
+            if (selected()) {
+                repaint();
+                calendarPreviewTimer = setTimeout(refresh, 30000);
+            }
+        }
+    }
+    status.textContent = 'Loading calendar preview…';
+    refresh();
 }
 
 function appendLocalSlides() {
@@ -1704,7 +1781,11 @@ $('clear-background').addEventListener('click', () => {
     markDirty();
     renderInspector();
 });
-$('add-announcement').addEventListener('click', () => announcementDialog.showModal());
+$('add-announcement').addEventListener('click', () => {
+    for (const gallery of templateGalleries) gallery.refresh();
+    announcementDialog.showModal();
+    templateGalleries[1]?.focus();
+});
 $('cancel-announcement').addEventListener('click', () => announcementDialog.close());
 $('add-local-slides').addEventListener('click', appendLocalSlides);
 $('move-up').addEventListener('click', () => moveSelected(-1));
@@ -1770,7 +1851,8 @@ for (const { field, picker, reset } of textColorControls) {
 }
 $('item-duration').addEventListener('input', event => editSelected('seconds', event.target.valueAsNumber));
 $('weather-traffic-preview-player').addEventListener('change', () => renderPreview());
-window.addEventListener('pagehide', stopWeatherTrafficPreview);
+$('item-calendar-source').addEventListener('change', event => editSelected('calendarSourceId', event.target.value || null));
+window.addEventListener('pagehide', () => { stopWeatherTrafficPreview(); stopCalendarPreview(); });
 $('save-project').addEventListener('click', () => workspaceAction(saveProject));
 const projectExportDialog = $('project-export-dialog');
 $('export-project').addEventListener('click', () => projectExportDialog.showModal());
@@ -2175,6 +2257,7 @@ $('player-group-form').addEventListener('submit', async event => {
 
 async function initializeProjects() {
     renderAnnouncementTemplates();
+    loadCalendarSources();
     try {
         await workspaceAction(async () => {
             const [state, summary, loadedGroups] = await Promise.all([
@@ -2218,6 +2301,7 @@ function initializePage() {
         loadControllerAddress();
         loadMediaStorage();
         loadControllerService();
+        castCalendarSettings.mount($('calendar-settings-panel'), { request: requestState });
     } else {
         initializeProjects();
     }

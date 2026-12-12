@@ -126,6 +126,8 @@ app.MapGet("/player/extra-slides.css", () => PlayerResource("extra-slides.css", 
 app.MapGet("/player/extra-slides.js", () => PlayerResource("extra-slides.js", "text/javascript; charset=utf-8"));
 app.MapGet("/player/weather-traffic-slide.css", () => PlayerResource("weather-traffic-slide.css", "text/css; charset=utf-8"));
 app.MapGet("/player/weather-traffic-slide.js", () => PlayerResource("weather-traffic-slide.js", "text/javascript; charset=utf-8"));
+app.MapGet("/player/calendar-slide.css", () => PlayerResource("calendar-slide.css", "text/css; charset=utf-8"));
+app.MapGet("/player/calendar-slide.js", () => PlayerResource("calendar-slide.js", "text/javascript; charset=utf-8"));
 app.MapGet("/assets/brand/{name}", (string name) => name switch
 {
     "cast-dark.png" => PlayerResource($"assets/brand/{name}", "image/png"),
@@ -148,6 +150,8 @@ app.MapGet("/api/player/loop", () => cache.LocalPlaylist() is { } loop
     : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapGet("/api/player/local-info", (ControllerSync sync, HttpResponse response, CancellationToken cancellationToken)
     => sync.LocalInfo(response, cancellationToken));
+app.MapGet("/api/player/calendars/{id}", (string id, ControllerSync sync, HttpResponse response, CancellationToken cancellationToken)
+    => sync.CalendarInfo(id, response, cancellationToken));
 app.MapGet("/api/player/media/{id:guid}/{name}", (Guid id, string name, HttpResponse response) =>
 {
     if (cache.FindMedia(id, name) is not { } asset) return Results.NotFound();

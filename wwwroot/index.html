@@ -11,9 +11,14 @@
     <link rel="stylesheet" href="/player/birthday-slide.css">
     <link rel="stylesheet" href="/player/extra-slides.css">
     <link rel="stylesheet" href="/player/weather-traffic-slide.css">
+    <link rel="stylesheet" href="/player/calendar-slide.css">
+    <link rel="stylesheet" href="/template-library.css">
     <script src="/player/birthday-slide.js" defer></script>
     <script src="/player/extra-slides.js" defer></script>
     <script src="/player/weather-traffic-slide.js" defer></script>
+    <script src="/player/calendar-slide.js" defer></script>
+    <script src="/template-library.js" defer></script>
+    <script src="/calendar-settings.js" defer></script>
     <script src="/project-export-files.js" defer></script>
     <script src="/project-export.js" defer></script>
     <script src="/project-video-slides.js" defer></script>
@@ -49,7 +54,7 @@
             <div class="heading-copy">
                 <div class="heading-meta">
                     <span class="eyebrow">Display studio</span>
-                    <span class="controller-version" aria-label="Controller version 1.9.4">v1.9.4</span>
+                    <span class="controller-version" aria-label="Controller version 1.9.5">v1.9.5</span>
                 </div>
                 <h1 id="controller-heading">Screen controller</h1>
                 <p>Arrange a loop, preview it in TV proportions, and send it to the displays you choose.</p>
@@ -103,7 +108,11 @@
                 <div class="action-feedback" aria-live="polite" id="project-feedback"></div>
                 <p class="error" id="project-error" role="alert"></p>
 
-                <div class="editor-grid">
+                <div class="project-view-tabs" role="tablist" aria-label="Project workspace views">
+                    <button id="project-editor-tab" type="button" role="tab" aria-selected="true" aria-controls="project-editor-panel">Loop editor</button>
+                    <button id="project-templates-tab" type="button" role="tab" aria-selected="false" aria-controls="project-templates-panel" tabindex="-1">Templates</button>
+                </div>
+                <div class="editor-grid" id="project-editor-panel" role="tabpanel" aria-labelledby="project-editor-tab">
                     <section class="sequence" aria-labelledby="sequence-heading">
                         <div class="section-heading">
                             <h2 id="sequence-heading">Loop order</h2>
@@ -146,6 +155,12 @@
                                 <select id="weather-traffic-preview-player" aria-describedby="weather-traffic-preview-hint"></select>
                                 <p id="weather-traffic-preview-hint" class="hint">The template uses each player's country and postal code. Choose a player here to preview its live feeds.</p>
                                 <p id="weather-traffic-preview-status" class="hint" role="status"></p>
+                            </div>
+                            <div id="calendar-fields" hidden>
+                                <label for="item-calendar-source">Room calendar</label>
+                                <select id="item-calendar-source" aria-describedby="calendar-source-hint"></select>
+                                <p id="calendar-source-hint" class="hint calendar-fields-hint">Choose a calendar source configured in <a href="/settings#calendar-settings-heading">Settings</a>. Calendar access stays on the controller.</p>
+                                <p id="calendar-preview-status" class="hint" role="status"></p>
                             </div>
                             <div id="webpage-fields" hidden>
                                 <label for="item-webpage-title">Page name (optional)</label>
@@ -343,6 +358,11 @@
                         </div>
                     </section>
                 </div>
+                <section id="project-templates-panel" class="project-template-panel" role="tabpanel" aria-labelledby="project-templates-tab" hidden>
+                    <h2>Template library</h2>
+                    <p class="hint">Browse reusable layouts, preview example content, and add a new slide to this project.</p>
+                    <div id="project-template-library"></div>
+                </section>
             </section>
         </div>
 
@@ -484,10 +504,14 @@
         <header class="page-heading">
             <div class="heading-copy">
                 <h1 id="settings-heading">Settings</h1>
-                <p>Manage media storage, configuration backups, the controller connection, and the default player language.</p>
+                <p>Manage calendar connections, media storage, configuration backups, and player defaults.</p>
             </div>
         </header>
         <div class="settings-grid">
+            <section id="calendar-settings-panel" class="panel settings-panel calendar-settings" aria-labelledby="calendar-settings-heading">
+                <h2 id="calendar-settings-heading">Calendar connections</h2>
+                <p class="hint">Use Microsoft 365 or Google Calendar to display room availability and upcoming meetings.</p>
+            </section>
             <section class="panel settings-panel" aria-labelledby="controller-brand-heading">
                 <h2 id="controller-brand-heading">Controller appearance</h2>
                 <label for="controller-brand">Brand</label>
@@ -518,6 +542,7 @@
             <section class="panel settings-panel" aria-labelledby="controller-backup-heading">
                 <h2 id="controller-backup-heading">Configuration backup</h2>
                 <p class="hint">Download a ZIP of your saved projects and controller settings. Media files stay in the media storage folder.</p>
+                <p class="hint">Calendar connections and room definitions are kept separately on this Windows account. Set them up again when restoring to a new account or computer.</p>
                 <div class="inline-actions">
                     <button class="button secondary" id="download-controller-backup" type="button">Download backup ZIP</button>
                 </div>
@@ -648,8 +673,8 @@
     <dialog class="announcement-dialog" id="announcement-dialog" aria-labelledby="announcement-dialog-heading" aria-describedby="announcement-dialog-hint">
         <div class="dialog-body">
             <h2 id="announcement-dialog-heading">Choose a template</h2>
-            <p id="announcement-dialog-hint" class="hint">Choose an announcement, birthday, event, new employee, or live weather and traffic layout.</p>
-            <ul class="announcement-choices" id="announcement-choices"></ul>
+            <p id="announcement-dialog-hint" class="hint">Preview a layout and add it as a new slide. Examples are not added to your project.</p>
+            <div id="announcement-choices"></div>
             <div class="dialog-actions">
                 <button class="button quiet" id="cancel-announcement" type="button">Cancel</button>
             </div>

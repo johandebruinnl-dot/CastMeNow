@@ -263,12 +263,22 @@ internal sealed partial class PlaylistStore
 
         var seconds = item.Seconds ?? item.Kind switch
         {
-            "webpage" or "weather-traffic" => 30,
+            "webpage" or "weather-traffic" or "room-calendar" => 30,
             "traffic" or "weather" => LocalSlideSeconds,
             _ => DefaultSeconds
         };
         if (seconds is < 2 or > 60) throw new ArgumentException("Slide duration must be between 2 and 60 seconds.");
         if (IsLocalSlide(item.Kind)) return new ProjectItem(item.Id, item.Kind, Seconds: seconds);
+
+        if (item.Kind == "room-calendar")
+        {
+            var sourceId = item.CalendarSourceId?.Trim();
+            if (string.IsNullOrEmpty(sourceId)) sourceId = null;
+            else if (!Guid.TryParse(sourceId, out var sourceGuid) || sourceGuid == Guid.Empty)
+                throw new ArgumentException("Choose a configured calendar source.");
+            else sourceId = sourceGuid.ToString("N");
+            return new ProjectItem(item.Id, "room-calendar", Seconds: seconds, CalendarSourceId: sourceId);
+        }
 
         if (item.Kind == "image")
         {
@@ -298,7 +308,7 @@ internal sealed partial class PlaylistStore
 
         if (item.Kind is not ("announcement" or "birthday" or "event" or "employee"))
         {
-            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, webpage, traffic, weather, or weather-traffic for each loop item.");
+            throw new ArgumentException("Choose announcement, birthday, event, employee, image, video, webpage, traffic, weather, weather-traffic, or room-calendar for each loop item.");
         }
 
         var title = item.Title?.Trim() ?? "";
@@ -474,7 +484,7 @@ internal sealed partial class PlaylistStore
             item.Birthdays, item.BirthdayHighlightColor, item.TitlePosition, item.TitleScale, item.MessageScale,
             item.HideAnnouncementLabel, item.BirthdayTextScale, item.BirthdayCentered, item.EventDate, item.EventTime,
             item.EventLocation, item.EmployeePhotoSide, item.EmployeePhotoPosition, item.EmployeeScroll,
-            item.TitleColor, item.MessageColor, item.EventDetailsColor, item.BirthdayNameColor);
+            item.TitleColor, item.MessageColor, item.EventDetailsColor, item.BirthdayNameColor, item.CalendarSourceId);
     }
 
     private static object ProjectDetail(MediaProject project) => new
@@ -588,7 +598,8 @@ internal sealed record ProjectItem(string Id, string Kind, string? Title = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WebsiteUrl = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WebsiteUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CalendarSourceId = null);
 internal sealed record BirthdayEntry(string? Name, string? Date);
 internal sealed record ProjectAsset(string Id, string Kind, string Name, string ContentType);
 internal sealed record ProjectAssetView(string Id, string Kind, string Name, string Url);
@@ -619,4 +630,5 @@ internal sealed record PlaybackItem(string Kind, string? Title = null, string? M
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TitleColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MessageColor = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? EventDetailsColor = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BirthdayNameColor = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CalendarSourceId = null);

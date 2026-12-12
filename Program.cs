@@ -10,7 +10,7 @@ const string windowsAgentDownloadPath = "/api/controller/agent-downloads/windows
 const string windowsAgentExePath = "/api/controller/agent-downloads/windows-exe";
 const string linuxAgentDownloadPath = "/api/controller/agent-downloads/linux-x64";
 const string linuxArmAgentDownloadPath = "/api/controller/agent-downloads/linux-arm64";
-const string manualAgentVersion = "1.3.10";
+const string manualAgentVersion = "1.3.11";
 const string linuxScheduledAgentVersion = "1.3.6";
 const string manualWindowsAgent = "CastMeNow.PlayerAgent-win-x64-" + manualAgentVersion;
 
@@ -26,6 +26,8 @@ if (isWindowsService)
     builder.Configuration.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
 }
 builder.Services.AddWindowsService(options => options.ServiceName = serviceName);
+// OAuth callback query strings contain short-lived authorization codes. Do not write request URLs to logs.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 {
     builder.WebHost.UseUrls("http://127.0.0.1:5080");
@@ -68,6 +70,7 @@ var feedConfiguration = new ConfigurationBuilder()
     .AddConfiguration(builder.Configuration)
     .Build();
 var feeds = new LocalizedFeeds(feedConfiguration, dataDirectory);
+using var calendars = new CalendarIntegration(dataDirectory);
 
 app.Use(async (context, next) =>
 {
@@ -112,6 +115,42 @@ app.MapGet("/players", EditorPage);
 app.MapGet("/downloads", EditorPage);
 app.MapGet("/settings", EditorPage);
 app.MapGet("/api/controller", () => GetControllerView(store.GetControllerState()));
+app.MapGet("/api/controller/calendars", () => Results.Ok(calendars.Overview()));
+app.MapPut("/api/controller/calendars/connections/{provider}", (string provider, CalendarConnectionEdit edit, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() =>
+    {
+        calendars.SaveConnection(provider, edit, context.Request);
+        return Results.Ok(calendars.Overview());
+    }) : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapPost("/api/controller/calendars/connections/{provider}/authorize", (string provider, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() => Results.Ok(calendars.BeginAuthorization(provider, context)))
+        : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapDelete("/api/controller/calendars/connections/{provider}", (string provider, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() =>
+    {
+        calendars.Disconnect(provider);
+        return Results.Ok(calendars.Overview());
+    }) : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapGet("/api/controller/calendars/oauth/{provider}/callback", async (string provider, HttpContext context, CancellationToken cancellationToken) =>
+{
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    if (provider is not ("microsoft" or "google")) return Results.NotFound();
+    var connected = await calendars.CompleteAuthorizationAsync(provider, context, cancellationToken);
+    return Results.Redirect(connected ? "/settings?calendar=connected" : "/settings?calendar=failed");
+});
+app.MapPost("/api/controller/calendars/sources", (CalendarSourceEdit edit, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() => Results.Ok(calendars.SaveSource(null, edit)))
+        : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapPut("/api/controller/calendars/sources/{id}", (string id, CalendarSourceEdit edit, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() => calendars.HasSource(id)
+        ? Results.Ok(calendars.SaveSource(id, edit)) : Results.NotFound(new { error = "Calendar source not found." }))
+        : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapDelete("/api/controller/calendars/sources/{id}", (string id, HttpContext context) =>
+    HasEditorHeader(context.Request) ? CalendarAction(() => calendars.HasSource(id) && calendars.DeleteSource(id)
+        ? Results.NoContent() : Results.NotFound(new { error = "Calendar source not found." }))
+        : Results.StatusCode(StatusCodes.Status403Forbidden));
+app.MapGet("/api/controller/calendars/sources/{id}/agenda", async (string id, CancellationToken cancellationToken) =>
+    calendars.HasSource(id) ? Results.Ok(await calendars.GetAgendaAsync(id, cancellationToken)) : Results.NotFound());
 app.MapGet("/api/controller/media-storage", () => mediaStorage.Read());
 app.MapPut("/api/controller/media-storage", (HttpContext context, MediaStorageEdit edit) =>
 {
@@ -307,13 +346,20 @@ projects.MapPost("/{id}/export/screensaver", async (string id, HttpContext conte
 app.MapMethods("/api/player/agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-x64.json"));
 app.MapMethods("/api/player/portable-agent-update", ["GET", "HEAD"], () => AgentUpdate("update-windows-zip.json"));
 app.MapGet("/api/player/loop", (string? deviceId, bool? localSlides, bool? birthdaySlides, bool? eventEmployeeSlides,
-    bool? webpageSlides, bool? weatherTrafficSlides) =>
+    bool? webpageSlides, bool? weatherTrafficSlides, bool? calendarSlides) =>
 {
     var device = devices.Find(deviceId);
     return store.GetPublishedLoop(device?.RotationDegrees ?? 0, device?.LocationRevision ?? 0, localSlides == true,
         device?.Country, birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true,
         deviceId: device?.DeviceId, defaultLanguage: controllerSettings.Read().DefaultLanguage,
-        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true);
+        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true, calendarSlides: calendarSlides == true);
+});
+app.MapGet("/api/player/calendars/{id}", async (string id, string? deviceId, HttpContext context, CancellationToken cancellationToken) =>
+{
+    var device = devices.Find(deviceId);
+    if (device is null && (!string.IsNullOrEmpty(deviceId) || !IsLocalOperator(context, controllerSettings.Read().Address))) return Results.NotFound();
+    if (!calendars.HasSource(id) || !store.IsCalendarSourcePublished(id, device?.DeviceId)) return Results.NotFound();
+    return Results.Ok(await calendars.GetAgendaAsync(id, cancellationToken));
 });
 app.MapGet("/api/player/local-info", async (string? deviceId, CancellationToken cancellationToken) =>
     await GetPlayerLocalInfo(devices.Find(deviceId), cancellationToken));
@@ -352,12 +398,18 @@ app.MapPost("/api/controller/pair-tv", (HttpContext context, TvPairApproval appr
 var tvPlayer = app.MapGroup(MyTvPairing.ApiPath);
 tvPlayer.MapPost("/session", (HttpContext context) => tvPairing.Session(context, PeerAddress(context)?.ToString()));
 tvPlayer.MapGet("/loop", (HttpContext context, bool? birthdaySlides, bool? eventEmployeeSlides, bool? webpageSlides,
-    bool? weatherTrafficSlides) => tvPairing.FindDevice(context.Request) is { } tv
+    bool? weatherTrafficSlides, bool? calendarSlides) => tvPairing.FindDevice(context.Request) is { } tv
     ? Results.Ok(store.GetPublishedLoop(tv.RotationDegrees, tv.LocationRevision, localSlides: true, tv.Country,
         birthdaySlides: birthdaySlides == true, eventEmployeeSlides: eventEmployeeSlides == true, deviceId: tv.DeviceId,
         defaultLanguage: controllerSettings.Read().DefaultLanguage,
-        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true))
+        webpageSlides: webpageSlides == true, weatherTrafficSlides: weatherTrafficSlides == true, calendarSlides: calendarSlides == true))
     : Results.Unauthorized());
+tvPlayer.MapGet("/calendars/{id}", async (string id, HttpContext context, CancellationToken cancellationToken) =>
+{
+    if (tvPairing.FindDevice(context.Request) is not { } tv) return Results.Unauthorized();
+    return calendars.HasSource(id) && store.IsCalendarSourcePublished(id, tv.DeviceId)
+        ? Results.Ok(await calendars.GetAgendaAsync(id, cancellationToken)) : Results.NotFound();
+});
 tvPlayer.MapGet("/local-info", async (HttpContext context, CancellationToken cancellationToken) =>
     tvPairing.FindDevice(context.Request) is { } tv
         ? Results.Ok(await GetPlayerLocalInfo(tv, cancellationToken))
@@ -534,6 +586,14 @@ static IResult Handle(Func<IResult> action)
 static IResult HandleEditor(HttpRequest request, Func<IResult> action) => HasEditorHeader(request)
     ? Handle(action)
     : Results.StatusCode(StatusCodes.Status403Forbidden);
+
+static IResult CalendarAction(Func<IResult> action)
+{
+    try { return action(); }
+    catch (ArgumentException exception) { return Results.BadRequest(new { error = exception.Message }); }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+    { return Results.BadRequest(new { error = "The controller could not securely save the calendar settings. Check the Windows account and data folder access." }); }
+}
 
 static IResult Image(Photo? photo) => photo is null
     ? Results.NotFound()

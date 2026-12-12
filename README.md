@@ -2,7 +2,7 @@
 
 Cast Me Now hosts a controller on Windows and distributes one shared loop to browser players and installed Windows or Linux agents. Keep a separate project for each cycle and choose which saved project to publish.
 
-The controller source is version 1.9.4. **Downloads** offers Player Agent 1.3.10 for manual installation on Windows x64, Linux x64, and Linux ARM64. Automatic update feeds have their own release process.
+The controller source is version 1.9.5, with Player Agent 1.3.11 for room-calendar playback. This is a review build; deployment and live calendar connection setup are separate steps. Automatic update feeds have their own release process.
 
 ## Run on Windows
 
@@ -42,6 +42,10 @@ In **Registered Players**, select a retired device and choose **Remove player**.
 Use **Export project** to save the current draft as a widescreen PDF, PowerPoint, MP4, or Windows screen saver. Edge and Chrome can open a Save As dialog when you use the local controller address. MP4 export requires a browser with H.264 encoding support. It plays one pass through the slides, including muted video and animations. PDF and PowerPoint use still frames. Traffic and weather show informational slides because their live data depends on the player’s location.
 
 Under **Settings → Controller appearance**, choose the default **MeNOW family** branding or the original **Eltra** controller appearance. The browser remembers the choice. Eltra also offers the daylight/dark switch next to **Open TV player**.
+
+Open the **Templates** tab within Projects to browse the template library, search or filter layouts, and preview them before adding one to the current project. **Add to project** creates a new draft slide; save or publish when ready. The existing **Add template** dialog uses the same catalog. Birthdays, special events, employee introductions, announcements, weather, traffic, webpages and room calendars are included.
+
+The **Room calendar** template shows availability and upcoming reservations from Microsoft 365 or Google Calendar. Configure a read-only account connection and room sources under **Settings → Calendar connections**, then choose the source in the slide settings. Meeting titles are hidden by default; private reservations remain redacted. Calendar data is never saved for offline playback or captured in exports. Installed players require agent 1.3.11. The connection needs your provider application registration and account permissions before live use; see the [room calendar guide](docs/room-calendar.md).
 
 Choose **Add webpage** to rotate an HTTP(S) website or intranet address in the loop. Each page fills the player stage for 2–60 seconds. The website must permit embedded display. **Choose local HTML** imports a self-contained UTF-8 `.html` or `.htm` file up to 5 MiB. Include images, styles, and scripts in the file for offline playback. Native webpage playback requires agent 1.3.9. PDF, PowerPoint, MP4, and screen saver exports show page references.
 
@@ -114,6 +118,7 @@ For an NDW incident supplied only as a line of coordinates, the controller can m
 - [Controller DNS address](docs/controller-address.md)
 - [Windows controller service](docs/windows-controller-service.md)
 - [Windows screen saver](docs/windows-screen-saver.md)
+- [Microsoft 365 and Google room calendars](docs/room-calendar.md)
 - [Register a smart TV or a Debian Raspberry Pi](docs/register-a-player.md)
 
 ## License

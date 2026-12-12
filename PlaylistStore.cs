@@ -86,7 +86,7 @@ internal sealed partial class PlaylistStore
 
     public object GetPublishedLoop(int rotationDegrees, long locationRevision, bool localSlides, string? country = null,
         bool birthdaySlides = false, bool eventEmployeeSlides = false, string? deviceId = null, string defaultLanguage = "en",
-        bool webpageSlides = false, bool weatherTrafficSlides = false)
+        bool webpageSlides = false, bool weatherTrafficSlides = false, bool calendarSlides = false)
     {
         lock (gate)
         {
@@ -97,7 +97,8 @@ internal sealed partial class PlaylistStore
                 : string.Equals(country, "NL", StringComparison.OrdinalIgnoreCase);
             if (active is not null && active.Items.Any(item => (!birthdaySlides && item.Kind == "birthday")
                 || (!eventEmployeeSlides && item.Kind is ("event" or "employee")) || (!webpageSlides && item.Kind == "webpage")
-                || (!weatherTrafficSlides && item.Kind == "weather-traffic")))
+                || (!weatherTrafficSlides && item.Kind == "weather-traffic")
+                || (!calendarSlides && item.Kind == "room-calendar")))
             {
                 active = active with
                 {
@@ -110,6 +111,10 @@ internal sealed partial class PlaylistStore
                             dutch ? "Weer en verkeer" : "Weather and traffic",
                             dutch ? "Werk deze speler bij om de dia met weer en verkeer te tonen."
                                 : "Update this player to show the weather and traffic slide.", item.Seconds),
+                        "room-calendar" when !calendarSlides => new PlaybackItem("announcement",
+                            dutch ? "Ruimtekalender" : "Room calendar",
+                            dutch ? "Werk deze speler bij om de ruimtekalender te tonen."
+                                : "Update this player to show the room calendar.", item.Seconds),
                         _ => item
                     }).ToArray()
                 };
@@ -176,6 +181,18 @@ internal sealed partial class PlaylistStore
             var items = (PublicationForDevice(deviceId)?.Publication ?? Projects.Active)?.Items;
             return (items?.Any(item => item.Kind is "weather" or "weather-traffic") == true,
                 items?.Any(item => item.Kind is "traffic" or "weather-traffic") == true);
+        }
+    }
+
+    public bool IsCalendarSourcePublished(string sourceId, string? deviceId = null)
+    {
+        if (!Guid.TryParse(sourceId, out var parsed) || parsed == Guid.Empty) return false;
+        var normalized = parsed.ToString("N");
+        lock (gate)
+        {
+            var items = (PublicationForDevice(deviceId)?.Publication ?? Projects.Active)?.Items;
+            return items?.Any(item => item.Kind == "room-calendar"
+                && string.Equals(item.CalendarSourceId, normalized, StringComparison.Ordinal)) == true;
         }
     }
 
